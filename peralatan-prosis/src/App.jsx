@@ -17,11 +17,12 @@ const menuItems = [
 ];
 
 
+
 const categories = [
   "Mastertrip Mini",
   "Mastertrip DS",
   "Mastertrip ADS",
-  "Relay ADS",
+  "Relay UFR Island",
   "Relay UFR Tahapan",
   "Relay OLS",
 ];
@@ -30,7 +31,7 @@ const categories = [
 const mastertripColumns = [
   { key: "no", label: "No" },
   { key: "gi", label: "GI" },
-  { key: "ufr", label: "UFR" },
+  { key: "equipment", label: "Fungsi / UFR" },
   { key: "brand", label: "Merek" },
   { key: "type", label: "Type" },
   { key: "serial", label: "No Seri" },
@@ -50,54 +51,6 @@ const mastertripColumns = [
 
 const isMastertrip = (category) =>
   category?.toLowerCase().includes("mastertrip");
-
-
-const initialData = [
-  {
-    id: 1,
-    category: "Mastertrip ADS",
-    gi: "GI Ungaran",
-    equipment: "Mastertrip",
-    brand: "Siemens",
-    type: "7PA30",
-    serial: "MT-001",
-    status: "IS",
-    scanDate: "2026-11-20",
-  },
-  {
-    id: 2,
-    category: "Relay ADS",
-    gi: "GI Krapyak",
-    equipment: "Relay ADS",
-    brand: "Schneider",
-    type: "P123",
-    serial: "ADS-002",
-    status: "IS",
-    scanDate: "2026-11-22",
-  },
-  {
-    id: 3,
-    category: "Relay UFR Tahapan",
-    gi: "GI Srondol",
-    equipment: "Relay UFR",
-    brand: "Siemens",
-    type: "7RW80",
-    serial: "UFR-003",
-    status: "PP",
-    scanDate: "2026-11-18",
-  },
-  {
-    id: 4,
-    category: "Relay OLS",
-    gi: "GI Kudus",
-    equipment: "Relay OLS",
-    brand: "ABB",
-    type: "REL650",
-    serial: "OLS-004",
-    status: "OOS",
-    scanDate: "2026-11-15",
-  },
-];
 
 // ==========================================
 // FUNGSI BANTU
@@ -156,9 +109,9 @@ const formatDate = (date) => {
 function App() {
   const [active, setActive] = useState("Dashboard");
 
-  const [data, setData] = useState(() =>
-    getSavedData("prosis-data", initialData)
-  );
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const [history, setHistory] = useState(() =>
     getSavedData("prosis-history", [])
@@ -176,17 +129,51 @@ function App() {
   const [reportCategory, setReportCategory] = useState("Semua Kategori");
   const [reportGI, setReportGI] = useState("Semua GI");
 
+  
   // ==========================================
-  // LOCAL STORAGE
+  // KONEKSI KE BACKEND POSTGRESQL
   // ==========================================
 
   useEffect(() => {
-    localStorage.setItem("prosis-data", JSON.stringify(data));
-  }, [data]);
+    const fetchEquipment = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await fetch(
+          "http://localhost:5000/api/equipment"
+        );
+
+        if (!response.ok) {
+          throw new Error("Gagal mengambil data dari server.");
+        }
+
+        const result = await response.json();
+
+        if (result.status !== "success") {
+          throw new Error("Data dari server tidak berhasil dimuat.");
+        }
+
+        setData(result.data);
+      } catch (err) {
+        console.error("Kesalahan mengambil data:", err);
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchEquipment();
+  }, []);
+
+  // ==========================================
+  // LOCAL STORAGE UNTUK RIWAYAT
+  // ==========================================
 
   useEffect(() => {
     localStorage.setItem("prosis-history", JSON.stringify(history));
   }, [history]);
+
 
   // ==========================================
   // DATA PERALATAN
@@ -479,119 +466,97 @@ function App() {
   // ==========================================
 
     
-    const renderTable = (
-      items,
-      showActions = true,
-      categoryFilter = null
-    ) => {
-      const showMastertrip = categoryFilter
-        ? isMastertrip(categoryFilter)
-        : items.length > 0 && items.every((item) =>
-            isMastertrip(item.category)
-          );
+    
+const renderTable = (
+  items,
+  showActions = true,
+  categoryFilter = null
+) => {
+  const showMastertrip = categoryFilter
+    ? isMastertrip(categoryFilter)
+    : items.length > 0 &&
+      items.every((item) => isMastertrip(item.category));
 
-      return (
-        <div className="table-container">
-          <table>
-            <thead>
-              {showMastertrip ? (
-                <tr>
-                  {mastertripColumns.map((column) => (
-                    <th key={column.key}>{column.label}</th>
-                  ))}
-                  {showActions && <th>Aksi</th>}
-                </tr>
-              ) : (
-                <tr>
-                  <th>No.</th>
-                  <th>Kategori</th>
-                  <th>Gardu Induk</th>
-                  <th>Fungsi Peralatan</th>
-                  <th>Brand</th>
-                  <th>Type</th>
-                  <th>Serial Number</th>
-                  <th>Status</th>
-                  <th>Tanggal Scan</th>
-                  {showActions && <th>Aksi</th>}
-                </tr>
-              )}
-            </thead>
+  const relayColumns = [
+    { key: "no", label: "No." },
+    { key: "category", label: "Kategori" },
+    { key: "gi", label: "Gardu Induk" },
+    { key: "equipment", label: "Fungsi Peralatan" },
+    { key: "brand", label: "Merek" },
+    { key: "type", label: "Type" },
+    { key: "serial", label: "No Seri" },
+    { key: "setting", label: "Setting" },
+    { key: "targetTrafo", label: "Target Trafo" },
+    { key: "terpasang", label: "Terpasang" },
+    { key: "scanning", label: "Scanning" },
+    { key: "rekom", label: "Rekom" },
+    { key: "keterangan", label: "Keterangan" },
+  ];
 
-            <tbody>
-              {items.length > 0 ? (
-                items.map((item, index) => (
-                  <tr key={item.id}>
-                    {showMastertrip ? (
-                      <>
-                        {mastertripColumns.map((column) => (
-                          <td key={column.key}>
-                            {column.key === "no"
-                              ? index + 1
-                              : item[column.key] || "-"}
-                          </td>
-                        ))}
-                      </>
-                    ) : (
-                      <>
-                        <td>{index + 1}</td>
-                        <td>{item.category}</td>
-                        <td>{item.gi}</td>
-                        <td>{item.equipment || "-"}</td>
-                        <td>{item.brand || "-"}</td>
-                        <td>{item.type || "-"}</td>
-                        <td>{item.serial || "-"}</td>
-                        <td>
-                          <span
-                            className={`status-badge ${String(
-                              item.status || ""
-                            ).toLowerCase()}`}
-                          >
-                            {item.status || "-"}
-                          </span>
-                        </td>
-                        <td>{formatDate(item.scanDate)}</td>
-                      </>
-                    )}
+  const columns = showMastertrip
+    ? mastertripColumns
+    : relayColumns;
 
-                    {showActions && (
-                      <td>
-                        <div className="inventory-actions">
-                          <button
-                            className="button secondary"
-                            onClick={() => openEdit(item)}
-                          >
-                            Edit
-                          </button>
+  return (
+    <div className="table-container">
+      <table>
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th key={column.key}>{column.label}</th>
+            ))}
+            {showActions && <th>Aksi</th>}
+          </tr>
+        </thead>
 
-                          <button
-                            className="button danger"
-                            onClick={() => deleteData(item)}
-                          >
-                            Hapus
-                          </button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={
-                    showMastertrip
-                      ? mastertripColumns.length + (showActions ? 1 : 0)
-                      : showActions ? 10 : 9
-                  }>
-                    <div className="empty-state">
-                      <p>Belum ada data peralatan yang sesuai.</p>
+        <tbody>
+          {items.length > 0 ? (
+            items.map((item, index) => (
+              <tr key={item.id}>
+                {columns.map((column) => (
+                  <td key={column.key}>
+                    {column.key === "no"
+                      ? index + 1
+                      : item[column.key] || "-"}
+                  </td>
+                ))}
+
+                {showActions && (
+                  <td>
+                    <div className="inventory-actions">
+                      <button
+                        className="button secondary"
+                        onClick={() => openEdit(item)}
+                      >
+                        Edit
+                      </button>
+
+                      <button
+                        className="button danger"
+                        onClick={() => deleteData(item)}
+                      >
+                        Hapus
+                      </button>
                     </div>
                   </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      );
-    };
+                )}
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td colSpan={columns.length + (showActions ? 1 : 0)}>
+                <div className="empty-state">
+                  <p>Belum ada data peralatan yang sesuai.</p>
+                </div>
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
 
   // ==========================================
   // HALAMAN DASHBOARD
@@ -685,7 +650,7 @@ function App() {
           </div>
 
           <div className="service-percentage">
-            <div className="percentage-circle">
+            <div className="percentage-circle"style={{ "--percentage": `${inServicePercentage}%` }}>
               <strong>{inServicePercentage}%</strong>
               <span>In Service</span>
             </div>
@@ -1122,38 +1087,11 @@ function App() {
         <div className="settings-item">
           <strong>Penyimpanan</strong>
           <p>
-            Saat ini menggunakan Local Storage pada browser.
-            Integrasi PostgreSQL belum diaktifkan.
+            Data peralatan tersimpan dan dikelola menggunakan
+            PostgreSQL melalui backend aplikasi.
           </p>
         </div>
 
-        <div className="settings-item">
-          <strong>Reset Data Demo</strong>
-          <p>
-            Mengembalikan data ke kondisi awal dan menghapus
-            perubahan yang tersimpan.
-          </p>
-
-          <button
-            className="button danger"
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Yakin ingin mengembalikan seluruh data ke data awal?"
-                )
-              ) {
-                setData(initialData);
-                setHistory([]);
-                setSearch("");
-                setSelectedCategory("Semua Kategori");
-                setSelectedGI("Semua GI");
-                setSelectedStatus("Semua Status");
-              }
-            }}
-          >
-            Reset Data
-          </button>
-        </div>
       </section>
     </>
   );
@@ -1217,13 +1155,25 @@ function App() {
         </header>
 
         <div className="page-content">
-          {active === "Dashboard" && renderDashboard()}
-          {active === "Inventory" && renderInventory()}
-          {active === "Master Data" && renderMasterData()}
-          {active === "Update Asset" && renderUpdateAsset()}
-          {active === "Report View" && renderReportView()}
-          {active === "History" && renderHistory()}
-          {active === "Settings" && renderSettings()}
+          {loading ? (
+            <div className="empty-state">
+              Sedang mengambil data dari PostgreSQL...
+            </div>
+          ) : error ? (
+            <div className="empty-state">
+              Gagal memuat data: {error}
+            </div>
+          ) : (
+            <>
+              {active === "Dashboard" && renderDashboard()}
+              {active === "Inventory" && renderInventory()}
+              {active === "Master Data" && renderMasterData()}
+              {active === "Update Asset" && renderUpdateAsset()}
+              {active === "Report View" && renderReportView()}
+              {active === "History" && renderHistory()}
+              {active === "Settings" && renderSettings()}
+            </>
+          )}
         </div>
       </main>
 

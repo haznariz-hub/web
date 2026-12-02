@@ -527,17 +527,20 @@ button {
   width: 155px;
   height: 155px;
   border-radius: 50%;
+
   background: conic-gradient(
     #19ad87 0%,
-    #19ad87 var(--percentage, 75%),
-    #eaf2f4 var(--percentage, 75%),
+    #19ad87 var(--percentage, 0%),
+    #eaf2f4 var(--percentage, 0%),
     #eaf2f4 100%
   );
+
   display: flex;
   align-items: center;
   justify-content: center;
   flex-direction: column;
   position: relative;
+  transition: background 0.4s ease;
 }
 
 .percentage-circle::before {
@@ -740,58 +743,75 @@ button {
    TABLE
 ========================================== */
 
+
+/* ==========================================
+   TABEL INVENTARIS
+========================================== */
+
 .table-container {
   width: 100%;
   overflow-x: auto;
   border: 1px solid #e8eef6;
   border-radius: 10px;
+  background: #ffffff;
 }
 
-table {
+.table-container table {
   width: 100%;
-  min-width: 850px;
+  min-width: 1200px;
   border-collapse: collapse;
-  background: white;
+  table-layout: auto;
+  background: #ffffff;
 }
 
-thead {
+.table-container thead {
   background: #f0f6ff;
 }
 
-th {
+.table-container th {
   color: #42638b;
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   text-align: left;
-  padding: 14px 12px;
+  vertical-align: middle;
+  padding: 12px 14px;
+  line-height: 1.4;
   white-space: nowrap;
   border-bottom: 1px solid #e4edf8;
 }
 
-td {
+.table-container td {
   color: #65758c;
-  font-size: 10px;
-  padding: 13px 12px;
-  border-bottom: 1px solid #f0f2f6;
+  font-size: 11px;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+  padding: 11px 14px;
+  line-height: 1.5;
   white-space: nowrap;
+  border-bottom: 1px solid #f0f2f6;
 }
 
-tbody tr:hover {
+.table-container tbody tr:hover {
   background: #f8fbff;
 }
 
-tbody tr:last-child td {
+.table-container tbody tr:last-child td {
   border-bottom: none;
 }
 
+/* Tombol Aksi */
+
 .inventory-actions {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
 }
 
 .inventory-actions .button {
-  padding: 7px 10px;
-  font-size: 10px;
+  padding: 7px 12px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 /* ==========================================
@@ -1494,3 +1514,373 @@ button {
   background: transparent;
 }
 
+
+/* ==========================================
+   FINAL LAYOUT FIX - PROSIS
+========================================== */
+
+/* Hilangkan batas lebar bawaan Vite */
+html,
+body,
+#root {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+#root {
+  max-width: none;
+  text-align: left;
+}
+
+/* Layout utama */
+.app-shell {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+/* Sidebar kiri */
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 255px;
+  min-width: 255px;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+/* Area konten kanan */
+.main-content {
+  width: calc(100% - 255px);
+  min-width: 0;
+  margin-left: 255px;
+  padding: 0;
+}
+
+/* Header */
+.topbar {
+  width: 100%;
+  height: 76px;
+  padding: 0 30px;
+}
+
+/* Konten setiap halaman */
+.page-content {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 28px 30px 40px;
+}
+
+/* Panel memenuhi area konten */
+.dashboard-panel,
+.inventory-panel,
+.master-data-panel,
+.history-panel,
+.settings-panel {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Filter Inventory */
+.inventory-filter-grid {
+  width: 100%;
+  grid-template-columns: 1.6fr 1fr 1fr 0.8fr;
+  gap: 15px;
+}
+
+/* Tabel */
+.table-container {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.table-container table {
+  width: 100%;
+  min-width: 1200px;
+}
+
+/* Tampilan layar kecil */
+@media (max-width: 750px) {
+  .sidebar {
+    width: 75px;
+    min-width: 75px;
+  }
+
+  .main-content {
+    width: calc(100% - 75px);
+    margin-left: 75px;
+  }
+
+  .page-content {
+    padding: 20px 15px 30px;
+  }
+
+  .topbar {
+    padding: 0 15px;
+  }
+}
+
+@media (max-width: 480px) {
+  .inventory-filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .page-heading {
+    align-items: flex-start;
+  }
+}
+
+/* ==========================================
+   PROSIS - MODERN CORPORATE BLUE THEME
+========================================== */
+
+:root {
+  --navy: #142b4a;
+  --blue: #2475d5;
+  --blue-light: #56a6f5;
+  --text-dark: #263b56;
+  --text-muted: #7d8da3;
+  --surface: #ffffff;
+  --background: #f1f5fa;
+  --border: #e4ebf4;
+}
+
+/* BACKGROUND UTAMA */
+body {
+  background: var(--background);
+  color: var(--text-dark);
+}
+
+.app-shell {
+  background:
+    radial-gradient(
+      circle at 90% 5%,
+      rgba(86, 166, 245, 0.09),
+      transparent 28%
+    ),
+    linear-gradient(135deg, #f4f7fc, #eaf0f8);
+}
+
+/* SIDEBAR */
+.sidebar {
+  background: linear-gradient(
+    180deg,
+    #142b4a 0%,
+    #1b3d65 55%,
+    #24558a 100%
+  );
+  color: #ffffff;
+  box-shadow: 5px 0 25px rgba(20, 43, 74, 0.10);
+}
+
+.brand h2,
+.brand span,
+.sidebar-label,
+.sidebar-footer strong,
+.sidebar-footer span {
+  color: #ffffff;
+}
+
+.sidebar-label {
+  opacity: 0.58;
+}
+
+.nav-item {
+  color: #d6e4f5;
+  transition: all 0.25s ease;
+}
+
+.nav-item:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.nav-item.active {
+  color: #ffffff;
+  background: linear-gradient(
+    100deg,
+    #2475d5,
+    #56a6f5
+  );
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.16);
+}
+
+.brand-logo {
+  background: linear-gradient(
+    135deg,
+    #56a6f5,
+    #1765c2
+  );
+  color: #ffffff;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+}
+
+/* HEADER */
+.topbar {
+  background: rgba(255, 255, 255, 0.94);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+}
+
+/* AREA KONTEN */
+.page-content {
+  background: transparent;
+}
+
+.page-heading h1 {
+  color: var(--navy);
+  font-weight: 800;
+}
+
+.page-heading p {
+  color: var(--text-muted);
+}
+
+/* PANEL DAN KARTU */
+.dashboard-panel,
+.inventory-panel,
+.master-data-panel,
+.history-panel,
+.settings-panel {
+  background: linear-gradient(
+    145deg,
+    #ffffff,
+    #f9fbff
+  );
+  border: 1px solid rgba(218, 229, 243, 0.9);
+  border-radius: 15px;
+  box-shadow: 0 7px 24px rgba(31, 65, 105, 0.055);
+}
+
+/* KARTU DASHBOARD */
+.stat-card {
+  background: linear-gradient(
+    135deg,
+    #ffffff 0%,
+    #f0f6ff 100%
+  );
+  border: 1px solid #e1ebf8;
+  border-radius: 15px;
+  box-shadow: 0 6px 20px rgba(31, 65, 105, 0.06);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 25px rgba(36, 117, 213, 0.12);
+}
+
+/* TOMBOL UTAMA */
+.button.primary {
+  background: linear-gradient(
+    110deg,
+    #1765c2,
+    #3992ed,
+    #56a6f5
+  );
+  color: #ffffff;
+  border: none;
+  box-shadow: 0 5px 13px rgba(36, 117, 213, 0.22);
+  transition: all 0.25s ease;
+}
+
+.button.primary:hover {
+  background: linear-gradient(
+    110deg,
+    #1457a8,
+    #2475d5
+  );
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(36, 117, 213, 0.28);
+}
+
+/* TOMBOL SEKUNDER */
+.button.secondary {
+  background: linear-gradient(135deg, #ffffff, #edf4fc);
+  color: #2869ad;
+  border: 1px solid #d7e5f5;
+}
+
+.button.secondary:hover {
+  background: #e5f0ff;
+}
+
+/* JUDUL PANEL */
+.panel-heading h2 {
+  color: var(--navy);
+}
+
+.panel-heading p {
+  color: var(--text-muted);
+}
+
+/* HEADER TABEL */
+.table-container thead {
+  background: linear-gradient(
+    100deg,
+    #eaf3ff,
+    #f4f8ff
+  );
+}
+
+.table-container th {
+  color: #315b89;
+}
+
+.table-container tbody tr:hover {
+  background: #f0f6ff;
+}
+
+/* INPUT DAN FILTER */
+input,
+select,
+textarea {
+  border-color: #dce6f1;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #3992ed;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(57, 146, 237, 0.12);
+}
+
+/* BAR GRAFIK DASHBOARD */
+.chart-bar {
+  background: linear-gradient(
+    90deg,
+    #1765c2,
+    #56a6f5
+  );
+  border-radius: 20px;
+}
+
+/* MODAL */
+.modal {
+  border: 1px solid #e1eaf5;
+  box-shadow: 0 20px 60px rgba(20, 43, 74, 0.22);
+}
+
+.modal-header {
+  background: linear-gradient(
+    110deg,
+    #edf5ff,
+    #ffffff
+  );
+}
+
+/* TRANSISI */
+button {
+  transition: all 0.2s ease;
+}
