@@ -107,6 +107,94 @@ const formatDate = (date) => {
 // ==========================================
 
 function App() {
+
+  // ==========================================
+  // LOGIN ADMINISTRATOR
+  // ==========================================
+
+  const [admin, setAdmin] = useState(() => {
+    const savedAdmin = getSavedData("prosis-admin", null);
+    const expiry = Number(
+      localStorage.getItem("prosis-token-expiry") || 0
+    );
+
+    if (savedAdmin && expiry > Date.now()) {
+      return savedAdmin;
+    }
+
+    localStorage.removeItem("prosis-admin");
+    localStorage.removeItem("prosis-token");
+    localStorage.removeItem("prosis-token-expiry");
+
+    return null;
+  });
+
+  const [loginUsername, setLoginUsername] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const handleLogin = async (event) => {
+    event.preventDefault();
+
+    try {
+      setLoginLoading(true);
+      setLoginError("");
+
+      const response = await fetch(
+        "http://localhost:5000/api/login",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            username: loginUsername,
+            password: loginPassword,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Login gagal.");
+      }
+
+      localStorage.setItem("prosis-token", result.token);
+      localStorage.setItem(
+        "prosis-admin",
+        JSON.stringify(result.admin)
+      );
+
+      // Masa berlaku token mengikuti backend: 8 jam
+      localStorage.setItem(
+        "prosis-token-expiry",
+        String(Date.now() + 8 * 60 * 60 * 1000)
+      );
+
+      setAdmin(result.admin);
+      setLoginPassword("");
+    } catch (error) {
+      setLoginError(error.message);
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("prosis-admin");
+    localStorage.removeItem("prosis-token");
+    localStorage.removeItem("prosis-token-expiry");
+
+    setAdmin(null);
+    setData([]);
+    setLoginUsername("");
+    setLoginPassword("");
+    setLoginError("");
+  };
+
   const [active, setActive] = useState("Dashboard");
 
   const [data, setData] = useState([]);
@@ -135,6 +223,10 @@ function App() {
   // ==========================================
 
   useEffect(() => {
+    if (!admin) {
+      setLoading(true);
+      return;
+    }
     const fetchEquipment = async () => {
       try {
         setLoading(true);
@@ -164,7 +256,7 @@ function App() {
     };
 
     fetchEquipment();
-  }, []);
+  }, [admin]);
 
   // ==========================================
   // LOCAL STORAGE UNTUK RIWAYAT
@@ -1096,6 +1188,77 @@ const renderTable = (
     </>
   );
 
+
+  // ==========================================
+  // TAMPILAN LOGIN JIKA BELUM MASUK
+  // ==========================================
+
+  if (!admin) {
+    return (
+      <div className="login-page">
+        <div className="login-card">
+          <div className="login-header">
+            <h1>PROSIS</h1>
+            <p>Peralatan Proteksi Sistem</p>
+            <span>Silakan masuk untuk melanjutkan</span>
+          </div>
+
+          <form onSubmit={handleLogin}>
+            <label htmlFor="login-username">Username</label>
+            <input
+              id="login-username"
+              type="text"
+              value={loginUsername}
+              onChange={(event) =>
+                setLoginUsername(event.target.value)
+              }
+              placeholder="Masukkan username"
+              autoComplete="username"
+              required
+            />
+
+            <label htmlFor="login-password">Password</label>
+
+            <div className="login-password-field">
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                value={loginPassword}
+                onChange={(event) =>
+                  setLoginPassword(event.target.value)
+                }
+                placeholder="Masukkan password"
+                autoComplete="current-password"
+                required
+              />
+
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? "Sembunyikan" : "Lihat"}
+              </button>
+            </div>
+
+            {loginError && (
+              <div className="login-error">
+                {loginError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="login-submit"
+              disabled={loginLoading}
+            >
+              {loginLoading ? "Memproses..." : "Masuk"}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   // ==========================================
   // TAMPILAN UTAMA
   // ==========================================
@@ -1131,11 +1294,20 @@ const renderTable = (
             </button>
           ))}
         </nav>
+        
+      <div className="sidebar-footer">
+        <strong>Asset Management</strong>
+        <span>Peralatan Sistem Proteksi</span>
 
-        <div className="sidebar-footer">
-          <strong>Asset Management</strong>
-          <span>Peralatan Sistem Proteksi</span>
-        </div>
+        <button
+          type="button"
+          className="sidebar-logout"
+          onClick={handleLogout}
+        >
+          <span>↪</span>
+          Logout
+        </button>
+      </div>
       </aside>
 
       <main className="main-content">
@@ -1145,13 +1317,17 @@ const renderTable = (
             <strong>{active}</strong>
           </div>
 
-          <div className="topbar-user">
-            <div className="user-avatar">A</div>
-            <div>
-              <strong>Administrator</strong>
-              <span>System Admin</span>
-            </div>
+          
+        <div className="topbar-user">
+          <div className="user-avatar">
+            {(admin.display_name || admin.username).charAt(0).toUpperCase()}
           </div>
+
+          <div className="topbar-user-info">
+            <strong>{admin.display_name || admin.username}</strong>
+            <span>{admin.role || "Administrator"}</span>
+          </div>
+        </div>
         </header>
 
         <div className="page-content">

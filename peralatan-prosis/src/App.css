@@ -1884,3 +1884,233 @@ textarea:focus {
 button {
   transition: all 0.2s ease;
 }
+
+
+/* ==========================================
+   HALAMAN LOGIN ADMINISTRATOR
+========================================== */
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  background: linear-gradient(135deg, #102b46, #1c5277);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 40px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.2);
+}
+
+.login-header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.login-header h1 {
+  margin: 0 0 8px;
+  color: #17466b;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.login-header p {
+  margin: 0 0 10px;
+  color: #34495e;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.login-header span {
+  color: #84919d;
+  font-size: 13px;
+}
+
+.login-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.login-card form label {
+  margin-top: 8px;
+  color: #34495e;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.login-card form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 14px;
+  border: 1px solid #d8e0e8;
+  border-radius: 8px;
+  outline: none;
+  font-size: 14px;
+  color: #263746;
+}
+
+.login-card form input:focus {
+  border-color: #2676ad;
+  box-shadow: 0 0 0 3px rgba(38, 118, 173, 0.12);
+}
+
+.login-password-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.login-password-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.login-password-field button {
+  padding: 12px 10px;
+  border: none;
+  background: transparent;
+  color: #2676ad;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.login-error {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 7px;
+  background: #fff0f0;
+  color: #d32f2f;
+  font-size: 13px;
+}
+
+.login-submit {
+  margin-top: 18px;
+  padding: 14px;
+  border: none;
+  border-radius: 8px;
+  background: #174f78;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.login-submit:hover {
+  background: #103b5c;
+}
+
+.login-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+
+/* ==========================================
+   TOMBOL LOGOUT
+========================================== */
+
+.topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.logout-button {
+  margin-left: 12px;
+  padding: 9px 16px;
+  border: 1px solid #d9534f;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #d9534f;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.logout-button:hover {
+  background: #d9534f;
+  color: #ffffff;
+}
+
+
+/* ==========================================
+   LOGOUT DI POJOK KIRI BAWAH SIDEBAR
+========================================== */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+}
+
+.sidebar-logout {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 22px;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.sidebar-logout:hover {
+  background: #d9534f;
+}
+
+.sidebar-logout span {
+  font-size: 19px;
+}
+
+
+/* Perbaikan warna footer sidebar */
+
+.sidebar-footer {
+  background: transparent !important;
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.sidebar-footer strong,
+.sidebar-footer span {
+  color: #ffffff !important;
+}
+
+.sidebar-logout {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+}
+
+.sidebar-logout:hover {
+  background: #d9534f !important;
+  color: #ffffff !important;
+}
