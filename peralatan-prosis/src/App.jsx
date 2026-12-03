@@ -1633,72 +1633,156 @@ const exportPDF = (exportData = visibleData) => {
   // TAMPILAN LOGIN JIKA BELUM MASUK
   // ==========================================
 
-  if (!admin) {
+    if (!admin) {
     return (
       <div className="login-page">
-        <div className="login-card">
-          <div className="login-header">
-            <h1>PROSIS</h1>
-            <p>Peralatan Proteksi Sistem</p>
-            <span>Silakan masuk untuk melanjutkan</span>
+        <div className="login-container">
+
+          {/* BAGIAN KIRI: BRANDING PROSIS */}
+          <div className="login-branding">
+            <div className="login-brand-content">
+              <div className="login-brand-logo">P</div>
+
+              <h1>PROSIS</h1>
+              <h2>Asset Management System</h2>
+
+              <p className="login-brand-description">
+                Sistem pengelolaan dan pemantauan inventaris
+                peralatan proteksi sistem tenaga listrik.
+              </p>
+
+              <div className="login-illustration">
+                <div className="illustration-circle circle-one"></div>
+                <div className="illustration-circle circle-two"></div>
+
+                <div className="illustration-card">
+                  <div className="illustration-icon">⚡</div>
+                  <strong>Protection System</strong>
+                  <span>Equipment Monitoring</span>
+
+                  <div className="illustration-status">
+                    <span></span>
+                    System Management
+                  </div>
+                </div>
+              </div>
+
+              <div className="login-brand-footer">
+                <span>●</span>
+                Integrated Protection Equipment Management
+              </div>
+            </div>
           </div>
 
-          <form onSubmit={handleLogin}>
-            <label htmlFor="login-username">Username</label>
-            <input
-              id="login-username"
-              type="text"
-              value={loginUsername}
-              onChange={(event) =>
-                setLoginUsername(event.target.value)
-              }
-              placeholder="Masukkan username"
-              autoComplete="username"
-              required
-            />
+          {/* BAGIAN KANAN: FORM LOGIN */}
+          <div className="login-form-section">
+            <div className="login-form-card">
 
-            <label htmlFor="login-password">Password</label>
+              <div className="login-welcome">
+                <div className="login-welcome-icon">
+                  <span>♙</span>
+                </div>
 
-            <div className="login-password-field">
-              <input
-                id="login-password"
-                type={showPassword ? "text" : "password"}
-                value={loginPassword}
-                onChange={(event) =>
-                  setLoginPassword(event.target.value)
-                }
-                placeholder="Masukkan password"
-                autoComplete="current-password"
-                required
-              />
-
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-              >
-                {showPassword ? "Sembunyikan" : "Lihat"}
-              </button>
-            </div>
-
-            {loginError && (
-              <div className="login-error">
-                {loginError}
+                <h2>Welcome Back!</h2>
+                <p>Silakan masuk ke akun administrator Anda.</p>
               </div>
-            )}
 
-            <button
-              type="submit"
-              className="login-submit"
-              disabled={loginLoading}
-            >
-              {loginLoading ? "Memproses..." : "Masuk"}
-            </button>
-          </form>
+              <form onSubmit={handleLogin}>
+
+                <div className="login-input-group">
+                  <label htmlFor="login-username">
+                    Username
+                  </label>
+
+                  <div className="login-input-wrapper">
+                    <span className="login-input-icon">♙</span>
+
+                    <input
+                      id="login-username"
+                      type="text"
+                      value={loginUsername}
+                      onChange={(event) =>
+                        setLoginUsername(event.target.value)
+                      }
+                      placeholder="Masukkan username"
+                      autoComplete="username"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="login-input-group">
+                  <label htmlFor="login-password">
+                    Password
+                  </label>
+
+                  <div className="login-input-wrapper">
+                    <span className="login-input-icon">▣</span>
+
+                    <input
+                      id="login-password"
+                      type={showPassword ? "text" : "password"}
+                      value={loginPassword}
+                      onChange={(event) =>
+                        setLoginPassword(event.target.value)
+                      }
+                      placeholder="Masukkan password"
+                      autoComplete="current-password"
+                      required
+                    />
+
+                    <button
+                      type="button"
+                      className="login-toggle-password"
+                      onClick={() =>
+                        setShowPassword((previous) => !previous)
+                      }
+                    >
+                      {showPassword ? "Sembunyikan" : "Lihat"}
+                    </button>
+                  </div>
+                </div>
+
+                {loginError && (
+                  <div className="login-error">
+                    <span>!</span>
+                    {loginError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="login-submit"
+                  disabled={loginLoading}
+                >
+                  {loginLoading ? (
+                    "Memproses..."
+                  ) : (
+                    <>
+                      Masuk ke Dashboard
+                      <span>→</span>
+                    </>
+                  )}
+                </button>
+              </form>
+
+              <div className="login-security">
+                <span>♙</span>
+                Akses khusus administrator
+              </div>
+
+              <div className="login-copyright">
+                © 2026 PROSIS Asset Management System
+              </div>
+
+            </div>
+          </div>
+
         </div>
       </div>
     );
   }
-
+  
   // ==========================================
   // TAMPILAN UTAMA
   // ==========================================
