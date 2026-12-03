@@ -2114,3 +2114,124 @@ button {
   background: #d9534f !important;
   color: #ffffff !important;
 }
+/* PAGINATION NUMBER */
+.pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  padding: 18px 5px;
+}
+
+.pagination-info {
+  font-size: 14px;
+  color: #64748b;
+}
+
+.pagination-buttons {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pagination-buttons button {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #dbe3ef;
+  border-radius: 7px;
+  background: white;
+  color: #334155;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pagination-buttons button:hover:not(:disabled) {
+  background: #eaf2ff;
+  border-color: #2563eb;
+  color: #2563eb;
+}
+
+.pagination-buttons button.page-number.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: white;
+}
+
+.pagination-buttons button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+/* Layout filter */
+.inventory-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+  width: 100%;
+}
+
+/* Pencarian tetap di baris atas */
+.inventory-filter-grid .inventory-field:first-child {
+  grid-column: 1 / -1;
+}
+
+/* Ukuran input dan dropdown */
+.inventory-field input,
+.inventory-field select {
+  width: 100%;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #7892bd;
+  border-radius: 8px;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+
+/* Semua tulisan di atas kolom filter */
+.inventory-field label {
+  display: block;
+  margin-bottom: 8px;
+  color: #172b50;
+  font-family: 'Inter', 'Segoe UI', sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+/* Tampilan HP */
+@media (max-width: 768px) {
+  .inventory-filter-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .inventory-filter-grid .inventory-field:first-child {
+    grid-column: auto;
+  }
+}
+.export-buttons {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.export-buttons button {
+  padding: 9px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #172b50;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.export-buttons button:hover {
+  background: #294775;
+}

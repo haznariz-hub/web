@@ -1,6 +1,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
+import * as XLSX from "xlsx";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 // ==========================================
 // DATA MASTER
@@ -49,6 +52,55 @@ const mastertripColumns = [
   { key: "keterangan", label: "Keterangan" },
 ];
 
+const relayUfrColumns = [
+  { key: "no", label: "No" },
+  { key: "gi", label: "GI" },
+  { key: "ufr", label: "UFR" },
+  { key: "brand", label: "Merek" },
+  { key: "type", label: "Type" },
+  { key: "serial", label: "No Seri" },
+  { key: "setting", label: "Setting" },
+  { key: "target", label: "Target" },
+  { key: "terpasang", label: "Terpasang" },
+  { key: "scanning", label: "Scanning" },
+  { key: "rekom", label: "Rekom" },
+  { key: "ip", label: "IP" },
+  { key: "gps", label: "GPS" },
+  { key: "dnp3_04", label: "DNP3 (0.4)" },
+  { key: "dnp3_18", label: "DNP3 (.18)" },
+  { key: "heartbeat", label: "Heartbeat" },
+  { key: "vd", label: "VD" },
+  { key: "keterangan", label: "Keterangan" },
+];
+
+const relayOLSColumns = [
+  { key: "no", label: "No" },
+  { key: "gi", label: "GI" },
+  { key: "olsUfrIsland", label: "OLS/UFR/ISLAND" },
+  { key: "brand", label: "Merek" },
+  { key: "type", label: "Type" },
+  { key: "serial", label: "No Seri" },
+  { key: "setting", label: "Setting" },
+  { key: "bay", label: "BAY" },
+  { key: "terpasang", label: "Terpasang" },
+  { key: "scanning", label: "Scanning" },
+  { key: "rekom", label: "Rekom" },
+  { key: "ip", label: "IP" },
+  { key: "gps", label: "GPS" },
+  { key: "dnp3_04", label: "DNP3 (0.4)" },
+  { key: "dnp3_18", label: "DNP3 (.18)" },
+  { key: "heartbeat", label: "Heartbeat" },
+  { key: "vd", label: "VD" },
+  { key: "keterangan", label: "Keterangan" },
+];
+
+const isRelay = (category) =>
+  category?.toLowerCase().startsWith("relay");
+
+const isRelayOLS = (category) =>
+  category?.toLowerCase() === "relay ols";
+
+
 const isMastertrip = (category) =>
   category?.toLowerCase().includes("mastertrip");
 
@@ -66,6 +118,7 @@ const getSavedData = (key, fallback) => {
 };
 
 
+
 const emptyForm = {
   category: categories[0],
   gi: "",
@@ -76,10 +129,13 @@ const emptyForm = {
   status: "IS",
   scanDate: new Date().toISOString().slice(0, 10),
 
-  // Kolom khusus Mastertrip
+  // Mastertrip dan Relay
   ufr: "",
+  olsUfrIsland: "",
   setting: "",
   targetTrafo: "",
+  target: "",
+  bay: "",
   terpasang: "",
   scanning: "",
   rekom: "",
@@ -88,9 +144,11 @@ const emptyForm = {
   dnp3_04: "",
   dnp3_18: "",
   heartbeat: "",
+  vd: "",
   wd: "",
   keterangan: "",
 };
+
 
 const formatDate = (date) => {
   if (!date) return "-";
@@ -217,6 +275,22 @@ function App() {
   const [reportCategory, setReportCategory] = useState("Semua Kategori");
   const [reportGI, setReportGI] = useState("Semua GI");
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const rowsPerPage = 20;
+
+  const [giCurrentPage, setGiCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    search,
+    selectedCategory,
+    selectedGI,
+    selectedStatus,
+    reportCategory,
+    reportGI,
+    active,
+  ]);
   
   // ==========================================
   // KONEKSI KE BACKEND POSTGRESQL
@@ -280,6 +354,18 @@ function App() {
     return [...new Set(equipmentData.map((item) => item.gi).filter(Boolean))]
       .sort();
   }, [equipmentData]);
+    // Pagination khusus Daftar Gardu Induk
+  const giRowsPerPage = 10;
+
+  const giTotalPages = Math.max(
+    1,
+    Math.ceil(giOptions.length / giRowsPerPage)
+  );
+
+  const paginatedGIOptions = giOptions.slice(
+    (giCurrentPage - 1) * giRowsPerPage,
+    giCurrentPage * giRowsPerPage
+  );
 
   const visibleData = useMemo(() => {
     const keyword = search.toLowerCase().trim();
@@ -392,16 +478,22 @@ function App() {
   };
 
   
+  
   const openEdit = (item) => {
     setEditing(item.id);
 
     setForm({
       ...emptyForm,
       ...item,
+
+      // Menyesuaikan data Relay lama
+      ufr: item.ufr || item.equipment || "",
+      olsUfrIsland: item.olsUfrIsland || item.equipment || "",
     });
 
     setShowForm(true);
   };
+
 
 
   const handleFormChange = (event) => {
@@ -417,12 +509,15 @@ function App() {
     event.preventDefault();
 
     const isMastertripData = isMastertrip(form.category);
+    const relayIdentifier = isRelayOLS(form.category)
+      ? form.olsUfrIsland
+      : form.ufr;
 
     if (
       !form.category ||
       !form.gi.trim() ||
       !form.serial.trim() ||
-      (!isMastertripData && !form.equipment.trim())
+      (!isMastertripData && !String(relayIdentifier || "").trim())
     ) {
       alert("Mohon lengkapi kategori, GI, dan nomor seri.");
       return;
@@ -492,163 +587,445 @@ function App() {
 
     alert("Data berhasil dihapus.");
   };
+  
 
-  // ==========================================
-  // EXPORT CSV
-  // ==========================================
 
-  const exportCSV = (exportData = visibleData) => {
-    if (!exportData.length) {
-      alert("Tidak ada data untuk diekspor.");
-      return;
+// ==========================================
+// PENGATURAN KOLOM UNTUK EXPORT
+// ==========================================
+
+const getExportColumns = (category) => {
+  if (isMastertrip(category)) {
+    return mastertripColumns;
+  }
+
+  if (isRelayOLS(category)) {
+    return relayOLSColumns;
+  }
+
+  if (isRelay(category)) {
+    return relayUfrColumns;
+  }
+
+  // Kategori umum lainnya
+  return [
+    { key: "no", label: "No" },
+    { key: "category", label: "Kategori" },
+    { key: "gi", label: "Gardu Induk" },
+    { key: "equipment", label: "Fungsi Peralatan" },
+    { key: "brand", label: "Brand" },
+    { key: "type", label: "Type" },
+    { key: "serial", label: "Serial Number" },
+    { key: "status", label: "Status" },
+    { key: "scanDate", label: "Tanggal Scan" },
+  ];
+};
+
+const getExportValue = (item, key, index) => {
+  if (key === "no") return index + 1;
+
+  if (key === "equipment") {
+    return item.equipment || item.ufr || "-";
+  }
+
+  if (key === "ufr") {
+    return item.ufr || item.equipment || "-";
+  }
+
+  if (key === "olsUfrIsland") {
+    return item.olsUfrIsland || item.equipment || item.ufr || "-";
+  }
+
+  if (key === "target") {
+    return item.target || item.targetTrafo || "-";
+  }
+
+  return item[key] ?? "-";
+};
+
+// ==========================================
+// EXPORT EXCEL
+// ==========================================
+
+const exportExcel = (exportData = visibleData) => {
+  if (!exportData.length) {
+    alert("Tidak ada data untuk diekspor.");
+    return;
+  }
+
+  const workbook = XLSX.utils.book_new();
+
+  // Memisahkan data berdasarkan kategori
+  const groupedData = {};
+
+  exportData.forEach((item) => {
+    const category = item.category || "Kategori Lainnya";
+
+    if (!groupedData[category]) {
+      groupedData[category] = [];
     }
 
-    const headers = [
-      "Kategori",
-      "Gardu Induk",
-      "Fungsi Peralatan",
-      "Brand",
-      "Type",
-      "Serial Number",
-      "Status",
-      "Tanggal Scan",
-    ];
+    groupedData[category].push(item);
+  });
 
-    const rows = exportData.map((item) => [
-      item.category,
-      item.gi,
-      item.equipment,
-      item.brand,
-      item.type,
-      item.serial,
-      item.status,
-      item.scanDate,
-    ]);
+  Object.entries(groupedData).forEach(([category, items]) => {
+    const columns = getExportColumns(category);
 
-    const csvContent = [
+    const headers = columns.map((column) => column.label);
+
+    const rows = items.map((item, index) =>
+      columns.map((column) =>
+        getExportValue(item, column.key, index)
+      )
+    );
+
+    const worksheet = XLSX.utils.aoa_to_sheet([
       headers,
       ...rows,
-    ]
-      .map((row) =>
-        row
-          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
-          .join(",")
-      )
-      .join("\n");
+    ]);
 
-    const blob = new Blob(["\uFEFF" + csvContent], {
-      type: "text/csv;charset=utf-8;",
-    });
+    // Mengatur lebar kolom
+    worksheet["!cols"] = columns.map((column) => ({
+      wch: Math.max(column.label.length + 3, 14),
+    }));
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+    const sheetName = category
+      .replace(/[\\/?*[\]:]/g, "")
+      .slice(0, 31);
 
-    link.href = url;
-    link.download = `Laporan_Peralatan_Prosis_${new Date()
+    XLSX.utils.book_append_sheet(
+      workbook,
+      worksheet,
+      sheetName
+    );
+  });
+
+  XLSX.writeFile(
+    workbook,
+    `Laporan_Peralatan_Prosis_${new Date()
       .toISOString()
-      .slice(0, 10)}.csv`;
+      .slice(0, 10)}.xlsx`
+  );
+};
 
-    link.click();
+// ==========================================
+// EXPORT PDF
+// ==========================================
 
-    URL.revokeObjectURL(url);
-  };
+const exportPDF = (exportData = visibleData) => {
+  if (!exportData.length) {
+    alert("Tidak ada data untuk diekspor.");
+    return;
+  }
+
+  // A3 landscape agar kolom yang banyak tetap terbaca
+  const doc = new jsPDF("l", "mm", "a3");
+
+  const groupedData = {};
+
+  exportData.forEach((item) => {
+    const category = item.category || "Kategori Lainnya";
+
+    if (!groupedData[category]) {
+      groupedData[category] = [];
+    }
+
+    groupedData[category].push(item);
+  });
+
+  const groups = Object.entries(groupedData);
+
+  groups.forEach(([category, items], groupIndex) => {
+    if (groupIndex > 0) {
+      doc.addPage();
+    }
+
+    const columns = getExportColumns(category);
+
+    doc.setFontSize(15);
+    doc.text("LAPORAN DAFTAR PERALATAN", 14, 15);
+
+    doc.setFontSize(11);
+    doc.text(`Kategori: ${category}`, 14, 23);
+
+    doc.setFontSize(8);
+    doc.text(
+      `Jumlah Data: ${items.length}`,
+      14,
+      29
+    );
+
+    const headers = columns.map((column) => column.label);
+
+    const body = items.map((item, index) =>
+      columns.map((column) =>
+        getExportValue(item, column.key, index)
+      )
+    );
+
+    autoTable(doc, {
+      startY: 34,
+      head: [headers],
+      body: body,
+
+      theme: "grid",
+
+      styles: {
+        fontSize: 6,
+        cellPadding: 1.5,
+        overflow: "linebreak",
+        valign: "middle",
+      },
+
+      headStyles: {
+        fillColor: [23, 43, 80],
+        textColor: 255,
+        fontSize: 6,
+        halign: "center",
+        valign: "middle",
+      },
+
+      bodyStyles: {
+        halign: "center",
+      },
+
+      margin: {
+        left: 10,
+        right: 10,
+      },
+
+      tableWidth: "auto",
+      showHead: "everyPage",
+    });
+  });
+
+  doc.save(
+    `Laporan_Peralatan_Prosis_${new Date()
+      .toISOString()
+      .slice(0, 10)}.pdf`
+  );
+};
 
   // ==========================================
   // KOMPONEN TABEL
   // ==========================================
-
     
-    
-const renderTable = (
-  items,
-  showActions = true,
-  categoryFilter = null
-) => {
-  const showMastertrip = categoryFilter
-    ? isMastertrip(categoryFilter)
-    : items.length > 0 &&
-      items.every((item) => isMastertrip(item.category));
 
-  const relayColumns = [
-    { key: "no", label: "No." },
-    { key: "category", label: "Kategori" },
-    { key: "gi", label: "Gardu Induk" },
-    { key: "equipment", label: "Fungsi Peralatan" },
-    { key: "brand", label: "Merek" },
-    { key: "type", label: "Type" },
-    { key: "serial", label: "No Seri" },
-    { key: "setting", label: "Setting" },
-    { key: "targetTrafo", label: "Target Trafo" },
-    { key: "terpasang", label: "Terpasang" },
-    { key: "scanning", label: "Scanning" },
-    { key: "rekom", label: "Rekom" },
-    { key: "keterangan", label: "Keterangan" },
-  ];
+    const renderTable = (
+      items,
+      showActions = true,
+      categoryFilter = null
+    ) => {
+      const showMastertrip = categoryFilter
+        ? isMastertrip(categoryFilter)
+        : items.length > 0 &&
+          items.every((item) => isMastertrip(item.category));
 
-  const columns = showMastertrip
-    ? mastertripColumns
-    : relayColumns;
+      const sameCategory =
+        items.length > 0 &&
+        items.every((item) => item.category === items[0].category);
 
-  return (
-    <div className="table-container">
-      <table>
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column.key}>{column.label}</th>
-            ))}
-            {showActions && <th>Aksi</th>}
-          </tr>
-        </thead>
+      const relayCategory =
+        categoryFilter && categoryFilter !== "Semua Kategori"
+          ? categoryFilter
+          : sameCategory
+            ? items[0].category
+            : "";
 
-        <tbody>
-          {items.length > 0 ? (
-            items.map((item, index) => (
-              <tr key={item.id}>
-                {columns.map((column) => (
-                  <td key={column.key}>
-                    {column.key === "no"
-                      ? index + 1
-                      : item[column.key] || "-"}
-                  </td>
-                ))}
+      const showRelay = !showMastertrip && isRelay(relayCategory);
 
-                {showActions && (
-                  <td>
-                    <div className="inventory-actions">
-                      <button
-                        className="button secondary"
-                        onClick={() => openEdit(item)}
-                      >
-                        Edit
-                      </button>
+      const relayColumns = isRelayOLS(relayCategory)
+        ? relayOLSColumns
+        : relayUfrColumns;
 
-                      <button
-                        className="button danger"
-                        onClick={() => deleteData(item)}
-                      >
-                        Hapus
-                      </button>
-                    </div>
-                  </td>
+      const totalPages = Math.max(
+        1,
+        Math.ceil(items.length / rowsPerPage)
+      );
+
+      const pageToShow = Math.min(currentPage, totalPages);
+      const startIndex = (pageToShow - 1) * rowsPerPage;
+
+      const paginatedItems = items.slice(
+        startIndex,
+        startIndex + rowsPerPage
+      );
+
+      return (
+        <div>
+          <div className="table-container">
+            <table>
+              <thead>
+                {showMastertrip ? (
+                  <tr>
+                    {mastertripColumns.map((column) => (
+                      <th key={column.key}>{column.label}</th>
+                    ))}
+                    {showActions && <th>Aksi</th>}
+                  </tr>
+                ) : showRelay ? (
+                  <tr>
+                    {relayColumns.map((column) => (
+                      <th key={column.key}>{column.label}</th>
+                    ))}
+                    {showActions && <th>Aksi</th>}
+                  </tr>
+                ) : (
+                  <tr>
+                    <th>No.</th>
+                    <th>Kategori</th>
+                    <th>Gardu Induk</th>
+                    <th>Fungsi Peralatan</th>
+                    <th>Brand</th>
+                    <th>Type</th>
+                    <th>Serial Number</th>
+                    <th>Status</th>
+                    <th>Tanggal Scan</th>
+                    {showActions && <th>Aksi</th>}
+                  </tr>
                 )}
-              </tr>
-            ))
-          ) : (
-            <tr>
-              <td colSpan={columns.length + (showActions ? 1 : 0)}>
-                <div className="empty-state">
-                  <p>Belum ada data peralatan yang sesuai.</p>
-                </div>
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
-};
+              </thead>
 
+              <tbody>
+                {paginatedItems.length > 0 ? (
+                  paginatedItems.map((item, index) => (
+                    <tr key={item.id}>
+                      {showMastertrip ? (
+                        mastertripColumns.map((column) => (
+                          <td key={column.key}>
+                            {column.key === "no"
+                              ? startIndex + index + 1
+                              : item[column.key] || "-"}
+                          </td>
+                        ))
+                      ) : showRelay ? (
+                        relayColumns.map((column) => {
+                          const value =
+                            item[column.key] ??
+                            (
+                              column.key === "ufr" ||
+                              column.key === "olsUfrIsland"
+                                ? item.equipment
+                                : ""
+                            );
+
+                          return (
+                            <td key={column.key}>
+                              {column.key === "no"
+                                ? startIndex + index + 1
+                                : value || "-"}
+                            </td>
+                          );
+                        })
+                      ) : (
+                        <>
+                          <td>{startIndex + index + 1}</td>
+                          <td>{item.category}</td>
+                          <td>{item.gi}</td>
+                          <td>{item.equipment || "-"}</td>
+                          <td>{item.brand || "-"}</td>
+                          <td>{item.type || "-"}</td>
+                          <td>{item.serial || "-"}</td>
+                          <td>{item.status || "-"}</td>
+                          <td>{formatDate(item.scanDate)}</td>
+                        </>
+                      )}
+
+                      {showActions && (
+                        <td>
+                          <div className="inventory-actions">
+                            <button
+                              className="button secondary"
+                              onClick={() => openEdit(item)}
+                            >
+                              Edit
+                            </button>
+
+                            <button
+                              className="button danger"
+                              onClick={() => deleteData(item)}
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={
+                        showMastertrip
+                          ? mastertripColumns.length + (showActions ? 1 : 0)
+                          : showRelay
+                            ? relayColumns.length + (showActions ? 1 : 0)
+                            : showActions
+                              ? 10
+                              : 9
+                      }
+                    >
+                      <div className="empty-state">
+                        <p>Belum ada data peralatan yang sesuai.</p>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="pagination">
+            <div className="pagination-info">
+              Menampilkan {items.length === 0 ? 0 : startIndex + 1}
+              {" - "}
+              {Math.min(startIndex + rowsPerPage, items.length)}
+              {" dari "}
+              {items.length} data
+            </div>
+
+            <div className="pagination-buttons">
+              <button
+                className="page-nav"
+                onClick={() =>
+                  setCurrentPage((prev) => Math.max(prev - 1, 1))
+                }
+                disabled={pageToShow === 1}
+              >
+                Sebelumnya
+              </button>
+
+              {Array.from(
+                { length: totalPages },
+                (_, index) => index + 1
+              ).map((page) => (
+                <button
+                  key={page}
+                  className={`page-number ${
+                    pageToShow === page ? "active" : ""
+                  }`}
+                  onClick={() => setCurrentPage(page)}
+                >
+                  {page}
+                </button>
+              ))}
+
+              <button
+                className="page-nav"
+                onClick={() =>
+                  setCurrentPage((prev) =>
+                    Math.min(prev + 1, totalPages)
+                  )
+                }
+                disabled={pageToShow === totalPages}
+              >
+                Selanjutnya
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    };
 
   // ==========================================
   // HALAMAN DASHBOARD
@@ -815,12 +1192,15 @@ const renderTable = (
             <p>Cari dan filter data dari seluruh kategori peralatan.</p>
           </div>
 
-          <button
-            className="button secondary"
-            onClick={() => exportCSV(visibleData)}
-          >
-            Export CSV
-          </button>
+          <div className="export-buttons">
+            <button onClick={() => exportExcel()}>
+              Export Excel
+            </button>
+
+            <button onClick={() => exportPDF()}>
+              Export PDF
+            </button>
+          </div>
         </div>
 
         <div className="inventory-filter-grid">
@@ -956,19 +1336,79 @@ const renderTable = (
           </div>
         </div>
 
-        {giOptions.length > 0 ? (
-          giOptions.map((gi) => (
+       
+      {giOptions.length > 0 ? (
+        <>
+          {paginatedGIOptions.map((gi) => (
             <div className="history-item" key={gi}>
               <strong>{gi}</strong>
               <span>
-                {equipmentData.filter((item) => item.gi === gi).length}{" "}
-                peralatan
+                {equipmentData.filter((item) => item.gi === gi).length}
+                {" "}peralatan
               </span>
             </div>
-          ))
-        ) : (
-          <p className="empty-state">Belum ada data Gardu Induk.</p>
-        )}
+          ))}
+
+          {/* Navigasi halaman GI */}
+          <div className="pagination">
+            <div className="pagination-info">
+              Menampilkan{" "}
+              {(giCurrentPage - 1) * giRowsPerPage + 1}
+              {" - "}
+              {Math.min(
+                giCurrentPage * giRowsPerPage,
+                giOptions.length
+              )}
+              {" dari "}
+              {giOptions.length} Gardu Induk
+            </div>
+
+            <div className="pagination-buttons">
+              <button
+                className="page-nav"
+                onClick={() =>
+                  setGiCurrentPage((prev) => Math.max(prev - 1, 1))
+                }
+                disabled={giCurrentPage === 1}
+              >
+                Sebelumnya
+              </button>
+
+              {Array.from(
+                { length: giTotalPages },
+                (_, index) => index + 1
+              ).map((page) => (
+                <button
+                  key={page}
+                  className={`page-number ${
+                    giCurrentPage === page ? "active" : ""
+                  }`}
+                  onClick={() => setGiCurrentPage(page)}
+                >
+                  {page}
+                </button>
+              ))}
+
+              <button
+                className="page-nav"
+                onClick={() =>
+                  setGiCurrentPage((prev) =>
+                    Math.min(prev + 1, giTotalPages)
+                  )
+                }
+                disabled={giCurrentPage === giTotalPages}
+              >
+                Selanjutnya
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <p className="empty-state">
+          Belum ada data Gardu Induk.
+        </p>
+      )}
+
       </section>
     </>
   );
@@ -1495,52 +1935,124 @@ const renderTable = (
                   </>
                 ) : (
                   <>
-                    {/* FORM RELAY */}
-                    <div className="form-group">
-                      <label>Gardu Induk *</label>
-                      <input name="gi" value={form.gi} onChange={handleFormChange} placeholder="Contoh: GI Ungaran" required />
-                    </div>
+                    
+                {/* FORM RELAY */}
+                <div className="form-group">
+                  <label>Gardu Induk *</label>
+                  <input
+                    name="gi"
+                    value={form.gi}
+                    onChange={handleFormChange}
+                    placeholder="Contoh: GI Ungaran"
+                    required
+                  />
+                </div>
 
-                    <div className="form-group">
-                      <label>Fungsi Peralatan *</label>
-                      <input name="equipment" value={form.equipment} onChange={handleFormChange} placeholder="Masukkan fungsi peralatan" required />
-                    </div>
+                <div className="form-group">
+                  <label>
+                    {isRelayOLS(form.category) ? "OLS/UFR/ISLAND" : "UFR"} *
+                  </label>
+                  <input
+                    name={isRelayOLS(form.category) ? "olsUfrIsland" : "ufr"}
+                    value={
+                      isRelayOLS(form.category)
+                        ? form.olsUfrIsland
+                        : form.ufr
+                    }
+                    onChange={handleFormChange}
+                    placeholder="Masukkan UFR"
+                    required
+                  />
+                </div>
 
-                    <div className="form-group">
-                      <label>Merek</label>
-                      <input name="brand" value={form.brand} onChange={handleFormChange} placeholder="Masukkan merek" />
-                    </div>
+                <div className="form-group">
+                  <label>Merek</label>
+                  <input name="brand" value={form.brand} onChange={handleFormChange} />
+                </div>
 
-                    <div className="form-group">
-                      <label>Type</label>
-                      <input name="type" value={form.type} onChange={handleFormChange} placeholder="Masukkan type peralatan" />
-                    </div>
+                <div className="form-group">
+                  <label>Type</label>
+                  <input name="type" value={form.type} onChange={handleFormChange} />
+                </div>
 
-                    <div className="form-group">
-                      <label>Serial Number *</label>
-                      <input
-                      name="serial"
-                      value={form.serial}
-                      onChange={handleFormChange}
-                      placeholder="Masukkan nomor seri"
-                      required
-                    />
-                    </div>
+                <div className="form-group">
+                  <label>No Seri *</label>
+                  <input
+                    name="serial"
+                    value={form.serial}
+                    onChange={handleFormChange}
+                    required
+                  />
+                </div>
 
-                    <div className="form-group">
-                      <label>Status</label>
-                      <select name="status" value={form.status} onChange={handleFormChange}>
-                        <option value="IS">IS</option>
-                        <option value="PP">PP</option>
-                        <option value="OOS">OOS</option>
-                      </select>
-                    </div>
+                <div className="form-group">
+                  <label>Setting</label>
+                  <input name="setting" value={form.setting} onChange={handleFormChange} />
+                </div>
 
-                    <div className="form-group">
-                      <label>Tanggal Scan</label>
-                      <input type="date" name="scanDate" value={form.scanDate} onChange={handleFormChange} />
-                    </div>
-                  </>
+                <div className="form-group">
+                  <label>{isRelayOLS(form.category) ? "BAY" : "Target"}</label>
+                  <input
+                    name={isRelayOLS(form.category) ? "bay" : "target"}
+                    value={isRelayOLS(form.category) ? form.bay : form.target}
+                    onChange={handleFormChange}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Terpasang</label>
+                  <input name="terpasang" value={form.terpasang} onChange={handleFormChange} />
+                </div>
+
+                <div className="form-group">
+                  <label>Scanning</label>
+                  <input name="scanning" value={form.scanning} onChange={handleFormChange} />
+                </div>
+
+                <div className="form-group">
+                  <label>Rekom</label>
+                  <input name="rekom" value={form.rekom} onChange={handleFormChange} />
+                </div>
+
+                <div className="form-group">
+                  <label>IP</label>
+                  <input name="ip" value={form.ip} onChange={handleFormChange} />
+                </div>
+
+                <div className="form-group">
+                  <label>GPS</label>
+                  <input name="gps" value={form.gps} onChange={handleFormChange} />
+                </div>
+
+                <div className="form-group">
+                  <label>DNP3 (0.4)</label>
+                  <input name="dnp3_04" value={form.dnp3_04} onChange={handleFormChange} />
+                </div>
+
+                <div className="form-group">
+                  <label>DNP3 (.18)</label>
+                  <input name="dnp3_18" value={form.dnp3_18} onChange={handleFormChange} />
+                </div>
+
+                <div className="form-group">
+                  <label>Heartbeat</label>
+                  <input name="heartbeat" value={form.heartbeat} onChange={handleFormChange} />
+                </div>
+
+                <div className="form-group">
+                  <label>VD</label>
+                  <input name="vd" value={form.vd} onChange={handleFormChange} />
+                </div>
+
+                <div className="form-group">
+                  <label>Keterangan</label>
+                  <textarea
+                    name="keterangan"
+                    value={form.keterangan}
+                    onChange={handleFormChange}
+                  />
+                </div>
+                </>
                 )}
               </div>
 
