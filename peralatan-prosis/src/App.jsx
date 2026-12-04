@@ -655,7 +655,6 @@ function App() {
       { key: "type", label: "Type" },
       { key: "serial", label: "Serial Number" },
       { key: "status", label: "Status" },
-      { key: "scanDate", label: "Tanggal Scan" },
     ];
   };
 
@@ -872,7 +871,6 @@ function App() {
       { key: "wd", label: "WD" },
       { key: "keterangan", label: "Keterangan" },
       { key: "status", label: "Status" },
-      { key: "scanDate", label: "Tanggal Scan" },
     ];
 
     const showMastertrip = categoryFilter
@@ -946,7 +944,6 @@ function App() {
                   <th>Type</th>
                   <th>Serial Number</th>
                   <th>Status</th>
-                  <th>Tanggal Scan</th>
                   {showActions && <th>Aksi</th>}
                 </tr>
               )}
@@ -1010,16 +1007,15 @@ function App() {
                       })
                     ) : (
                       <>
-                        <td>{startIndex + index + 1}</td>
-                        <td>{item.category}</td>
-                        <td>{item.gi}</td>
-                        <td>{item.equipment || "-"}</td>
-                        <td>{item.brand || "-"}</td>
-                        <td>{item.type || "-"}</td>
-                        <td>{item.serial || "-"}</td>
-                        <td>{item.status || "-"}</td>
-                        <td>{formatDate(item.scanDate)}</td>
-                      </>
+                      <td>{startIndex + index + 1}</td>
+                      <td>{item.category}</td>
+                      <td>{item.gi}</td>
+                      <td>{item.equipment || "-"}</td>
+                      <td>{item.brand || "-"}</td>
+                      <td>{item.type || "-"}</td>
+                      <td>{item.serial || "-"}</td>
+                      <td>{item.status || "-"}</td>
+                    </>
                     )}
 
                     {showActions && (
@@ -1057,8 +1053,8 @@ function App() {
                             ? relayColumns.length +
                               (showActions ? 1 : 0)
                             : showActions
-                              ? 10
-                              : 9
+                              ? 9
+                              : 8
                     }
                   >
                     <div className="empty-state">
