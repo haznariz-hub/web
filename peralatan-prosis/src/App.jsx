@@ -69,7 +69,7 @@ const relayUfrColumns = [
   { key: "dnp3_04", label: "DNP3 (0.4)" },
   { key: "dnp3_18", label: "DNP3 (.18)" },
   { key: "heartbeat", label: "Heartbeat" },
-  { key: "vd", label: "VD" },
+  { key: "wd", label: "WD" },
   { key: "keterangan", label: "Keterangan" },
 ];
 
@@ -90,7 +90,7 @@ const relayOLSColumns = [
   { key: "dnp3_04", label: "DNP3 (0.4)" },
   { key: "dnp3_18", label: "DNP3 (.18)" },
   { key: "heartbeat", label: "Heartbeat" },
-  { key: "vd", label: "VD" },
+  { key: "wd", label: "WD" },
   { key: "keterangan", label: "Keterangan" },
 ];
 
@@ -144,7 +144,7 @@ const emptyForm = {
   dnp3_04: "",
   dnp3_18: "",
   heartbeat: "",
-  vd: "",
+  wd: "",
   wd: "",
   keterangan: "",
 };
@@ -816,6 +816,31 @@ const exportPDF = (exportData = visibleData) => {
       showActions = true,
       categoryFilter = null
     ) => {
+      const showAllCategories = categoryFilter === "Semua Kategori";
+      const allCategoryColumns = [
+        { key: "no", label: "No." },
+        { key: "category", label: "Kategori" },
+        { key: "gi", label: "Gardu Induk" },
+        { key: "equipment", label: "Fungsi / UFR" },
+        { key: "brand", label: "Brand" },
+        { key: "type", label: "Type" },
+        { key: "serial", label: "No Seri" },
+        { key: "setting", label: "Setting" },
+        { key: "target", label: "Target Trafo / Target" },
+        { key: "bay", label: "BAY" },
+        { key: "terpasang", label: "Terpasang" },
+        { key: "scanning", label: "Scanning" },
+        { key: "rekom", label: "Rekom" },
+        { key: "ip", label: "IP" },
+        { key: "gps", label: "GPS" },
+        { key: "dnp3_04", label: "DNP3 (0.4)" },
+        { key: "dnp3_18", label: "DNP3 (.18)" },
+        { key: "heartbeat", label: "Heartbeat" },
+        { key: "wd", label: "WD" },
+        { key: "keterangan", label: "Keterangan" },
+        { key: "status", label: "Status" },
+        { key: "scanDate", label: "Tanggal Scan" },
+      ];
       const showMastertrip = categoryFilter
         ? isMastertrip(categoryFilter)
         : items.length > 0 &&
@@ -856,7 +881,14 @@ const exportPDF = (exportData = visibleData) => {
           <div className="table-container">
             <table>
               <thead>
-                {showMastertrip ? (
+                {showAllCategories ? (
+                  <tr>
+                    {allCategoryColumns.map((column) => (
+                      <th key={column.key}>{column.label}</th>
+                    ))}
+                    {showActions && <th>Aksi</th>}
+                  </tr>
+                ) : showMastertrip ? (
                   <tr>
                     {mastertripColumns.map((column) => (
                       <th key={column.key}>{column.label}</th>
@@ -890,46 +922,68 @@ const exportPDF = (exportData = visibleData) => {
                 {paginatedItems.length > 0 ? (
                   paginatedItems.map((item, index) => (
                     <tr key={item.id}>
-                      {showMastertrip ? (
-                        mastertripColumns.map((column) => (
+                      {showAllCategories ? (
+                      allCategoryColumns.map((column) => {
+                        let value = item[column.key];
+
+                        if (column.key === "no") {
+                          value = startIndex + index + 1;
+                        } else if (column.key === "equipment") {
+                          value = item.equipment || item.ufr || item.olsUfrIsland;
+                        } else if (column.key === "target") {
+                          value = item.target || item.targetTrafo;
+                        } else if (column.key === "scanDate") {
+                          value = formatDate(item.scanDate);
+                        }
+
+                        return (
+                          <td key={column.key}>
+                            {value !== null && value !== undefined && value !== ""
+                              ? value
+                              : "-"}
+                          </td>
+                        );
+                      })
+                    ) : showMastertrip ? (
+                      mastertripColumns.map((column) => (
+                        <td key={column.key}>
+                          {column.key === "no"
+                            ? startIndex + index + 1
+                            : item[column.key] || "-"}
+                        </td>
+                      ))
+                    ) : showRelay ? (
+                      relayColumns.map((column) => {
+                        const value =
+                          item[column.key] ??
+                          (
+                            column.key === "ufr" ||
+                            column.key === "olsUfrIsland"
+                              ? item.equipment
+                              : ""
+                          );
+
+                        return (
                           <td key={column.key}>
                             {column.key === "no"
                               ? startIndex + index + 1
-                              : item[column.key] || "-"}
+                              : value || "-"}
                           </td>
-                        ))
-                      ) : showRelay ? (
-                        relayColumns.map((column) => {
-                          const value =
-                            item[column.key] ??
-                            (
-                              column.key === "ufr" ||
-                              column.key === "olsUfrIsland"
-                                ? item.equipment
-                                : ""
-                            );
-
-                          return (
-                            <td key={column.key}>
-                              {column.key === "no"
-                                ? startIndex + index + 1
-                                : value || "-"}
-                            </td>
-                          );
-                        })
-                      ) : (
-                        <>
-                          <td>{startIndex + index + 1}</td>
-                          <td>{item.category}</td>
-                          <td>{item.gi}</td>
-                          <td>{item.equipment || "-"}</td>
-                          <td>{item.brand || "-"}</td>
-                          <td>{item.type || "-"}</td>
-                          <td>{item.serial || "-"}</td>
-                          <td>{item.status || "-"}</td>
-                          <td>{formatDate(item.scanDate)}</td>
-                        </>
-                      )}
+                        );
+                      })
+                    ) : (
+                      <>
+                        <td>{startIndex + index + 1}</td>
+                        <td>{item.category}</td>
+                        <td>{item.gi}</td>
+                        <td>{item.equipment || "-"}</td>
+                        <td>{item.brand || "-"}</td>
+                        <td>{item.type || "-"}</td>
+                        <td>{item.serial || "-"}</td>
+                        <td>{item.status || "-"}</td>
+                        <td>{formatDate(item.scanDate)}</td>
+                      </>
+                    )}
 
                       {showActions && (
                         <td>
@@ -955,15 +1009,17 @@ const exportPDF = (exportData = visibleData) => {
                 ) : (
                   <tr>
                     <td
-                      colSpan={
-                        showMastertrip
+                    colSpan={
+                      showAllCategories
+                        ? allCategoryColumns.length + (showActions ? 1 : 0)
+                        : showMastertrip
                           ? mastertripColumns.length + (showActions ? 1 : 0)
                           : showRelay
                             ? relayColumns.length + (showActions ? 1 : 0)
                             : showActions
                               ? 10
                               : 9
-                      }
+                    }
                     >
                       <div className="empty-state">
                         <p>Belum ada data peralatan yang sesuai.</p>
@@ -2124,8 +2180,8 @@ const exportPDF = (exportData = visibleData) => {
                 </div>
 
                 <div className="form-group">
-                  <label>VD</label>
-                  <input name="vd" value={form.vd} onChange={handleFormChange} />
+                  <label>WD</label>
+                  <input name="wd" value={form.wd} onChange={handleFormChange} />
                 </div>
 
                 <div className="form-group">
