@@ -46,6 +46,8 @@ const mastertripColumns = [
   { key: "heartbeat", label: "Heartbeat" },
   { key: "wd", label: "WD" },
   { key: "keterangan", label: "Keterangan" },
+  { key: "status_id", label: "Status" },
+  { key: "keterangan_kondisi", label: "Keterangan Kondisi" },
 ];
 
 const relayUfrColumns = [
@@ -67,6 +69,8 @@ const relayUfrColumns = [
   { key: "heartbeat", label: "Heartbeat" },
   { key: "wd", label: "WD" },
   { key: "keterangan", label: "Keterangan" },
+  { key: "status_id", label: "Status" },
+  { key: "keterangan_kondisi", label: "Keterangan Kondisi" },
 ];
 
 const relayOLSColumns = [
@@ -88,6 +92,8 @@ const relayOLSColumns = [
   { key: "heartbeat", label: "Heartbeat" },
   { key: "wd", label: "WD" },
   { key: "keterangan", label: "Keterangan" },
+  { key: "status_id", label: "Status" },
+  { key: "keterangan_kondisi", label: "Keterangan Kondisi" },
 ];
 
 const isRelay = (category) =>
@@ -254,6 +260,7 @@ function App() {
   };
 
   const [active, setActive] = useState("Dashboard");
+  const [settingsTab, setSettingsTab] = useState("User");
 
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -529,13 +536,48 @@ function App() {
   };
 
   const handleFormChange = (event) => {
-    const { name, value } = event.target;
+  const { name, value } = event.target;
 
-    setForm((previous) => ({
+  setForm((previous) => {
+    // Jika yang diubah adalah Status
+    if (name === "status_id") {
+      const selectedStatus = statusOptions.find(
+        (status) =>
+          String(status.id_status) === String(value)
+      );
+
+      const statusName = String(
+        selectedStatus?.nama_status || ""
+      ).trim().toUpperCase();
+
+      // Jika memilih IS, otomatis isi Normal
+      if (statusName === "IS" || statusName === "IN SERVICE") {
+        return {
+          ...previous,
+          status_id: value,
+          keterangan_kondisi: "Normal",
+        };
+      }
+
+      // Jika sebelumnya Normal karena IS,
+      // lalu status diganti, kosongkan keterangannya
+      return {
+        ...previous,
+        status_id: value,
+        keterangan_kondisi:
+          previous.keterangan_kondisi === "Normal"
+            ? ""
+            : previous.keterangan_kondisi,
+      };
+    }
+
+    // Untuk input lainnya
+    return {
       ...previous,
       [name]: value,
-    }));
-  };
+    };
+  });
+};
 
   // ==========================================
   // SIMPAN DATA KE DATABASE (TAMBAH / EDIT)
@@ -686,7 +728,8 @@ function App() {
       { key: "brand", label: "Brand" },
       { key: "type", label: "Type" },
       { key: "serial", label: "Serial Number" },
-      { key: "status", label: "Status" },
+      { key: "status_id", label: "Status" },
+      { key: "keterangan_kondisi", label: "Keterangan Kondisi" },
     ];
   };
 
@@ -902,7 +945,8 @@ function App() {
       { key: "heartbeat", label: "Heartbeat" },
       { key: "wd", label: "WD" },
       { key: "keterangan", label: "Keterangan" },
-      { key: "status", label: "Status" },
+      { key: "status_id", label: "Status" },
+      { key: "keterangan_kondisi", label: "Keterangan Kondisi" },
     ];
 
     const showMastertrip = categoryFilter
@@ -1704,53 +1748,102 @@ function App() {
   // HALAMAN SETTINGS
   // ==========================================
 
-  const renderSettings = () => (
-    <>
-      <div className="page-heading">
-        <div>
-          <h1>Settings</h1>
-          <p>Informasi dan pengaturan aplikasi.</p>
-        </div>
-      </div>
+    const renderSettings = () => {
+      const settingsMenus = [
+        "User",
+        "Tema",
+        "Database",
+        "Autentikasi",
+        "Sistem",
+      ];
 
-      <section className="settings-panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Informasi Sistem</h2>
-            <p>Informasi aplikasi pengelolaan peralatan Prosis.</p>
+      const settingContent = {
+        User: [
+          { label: "Nama Pengguna", value: admin?.display_name || admin?.username || "-" },
+          { label: "Username", value: admin?.username || "-" },
+          { label: "Hak Akses", value: admin?.role || "Administrator" },
+        ],
+        Tema: [
+          { label: "Tema Tampilan", value: "Botanical Spruce × Muted Cyan" },
+          { label: "Mode Tampilan", value: "Light Mode" },
+        ],
+        Database: [
+          { label: "Jenis Database", value: "PostgreSQL" },
+          { label: "Backend API", value: error ? "Tidak terhubung" : "Terhubung" },
+          { label: "Penyimpanan Data", value: "Database Server" },
+        ],
+        Autentikasi: [
+          { label: "Status Login", value: admin ? "Aktif" : "Tidak aktif" },
+          { label: "Jenis Akun", value: admin?.role || "Administrator" },
+          { label: "Sesi Login", value: "Maksimal 8 jam" },
+        ],
+        Sistem: [
+          { label: "Nama Aplikasi", value: "PROSIS – Asset Management System" },
+          { label: "Versi Aplikasi", value: "Version 1.0.0" },
+          { label: "Jumlah Kategori", value: `${categories.length} kategori peralatan` },
+          { label: "Total Data Aset", value: `${totalAssets} data peralatan` },
+        ],
+      };
+
+      return (
+        <>
+          <div className="page-heading">
+            <div>
+              <h1>Settings</h1>
+              <p>Konfigurasi sistem dan informasi pengaturan PROSIS.</p>
+            </div>
           </div>
-        </div>
 
-        <div className="settings-item">
-          <strong>Nama Aplikasi</strong>
-          <p>Asset Management System - Peralatan Prosis</p>
-        </div>
+          <section className="settings-layout">
+            <div className="settings-sidebar">
+              <div className="settings-brand">
+                <span>ASSET MANAGEMENT</span>
+                <span className="settings-brand-divider">/</span>
+                <strong>PROSIS</strong>
+              </div>
 
-        <div className="settings-item">
-          <strong>Versi Aplikasi</strong>
-          <p>Version 1.0.0</p>
-        </div>
+              <nav className="settings-nav">
+                {settingsMenus.map((menu) => (
+                  <button
+                    key={menu}
+                    type="button"
+                    className={`settings-nav-item ${
+                      settingsTab === menu ? "active" : ""
+                    }`}
+                    onClick={() => setSettingsTab(menu)}
+                  >
+                    {menu}
+                  </button>
+                ))}
+              </nav>
+            </div>
 
-        <div className="settings-item">
-          <strong>Jumlah Kategori</strong>
-          <p>{categories.length} kategori peralatan</p>
-        </div>
+            <div className="settings-content">
+              <div className="settings-content-heading">
+                <h2>{settingsTab}</h2>
+                <p>
+                  {settingsTab === "User" && "Informasi akun administrator yang sedang digunakan."}
+                  {settingsTab === "Tema" && "Informasi tampilan visual aplikasi PROSIS."}
+                  {settingsTab === "Database" && "Informasi koneksi dan penyimpanan data aplikasi."}
+                  {settingsTab === "Autentikasi" && "Informasi keamanan dan sesi akun administrator."}
+                  {settingsTab === "Sistem" && "Informasi umum aplikasi dan data inventaris."}
+                </p>
+              </div>
 
-        <div className="settings-item">
-          <strong>Total Data</strong>
-          <p>{totalAssets} data peralatan tersimpan</p>
-        </div>
+              <div className="settings-fields">
+                {settingContent[settingsTab].map((item) => (
+                  <div className="settings-field" key={item.label}>
+                    <label>{item.label}</label>
+                    <div className="settings-value">{item.value}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        </>
+      );
+    };
 
-        <div className="settings-item">
-          <strong>Penyimpanan</strong>
-          <p>
-            Data peralatan tersimpan dan dikelola menggunakan
-            PostgreSQL melalui backend aplikasi.
-          </p>
-        </div>
-      </section>
-    </>
-  );
 
   // ==========================================
   // TAMPILAN LOGIN JIKA BELUM MASUK
