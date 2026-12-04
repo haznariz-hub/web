@@ -1,17 +1,51 @@
+require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
 const pool = require("./db");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-require("dotenv").config();
 
 const app = express();
 
-app.use(cors({
-  origin: "http://localhost:5173"
-}));
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
 
 app.use(express.json());
+
+// ======================================
+// MIDDLEWARE CEK TOKEN LOGIN
+// ======================================
+
+const verifyToken = (req, res, next) => {
+  const authHeader = req.headers.authorization || "";
+  const token = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7)
+    : null;
+
+  if (!token) {
+    return res.status(401).json({
+      status: "error",
+      message: "Anda belum login.",
+    });
+  }
+
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    next();
+  } catch {
+    return res.status(401).json({
+      status: "error",
+      message: "Sesi login habis, silakan login ulang.",
+    });
+  }
+};
+
 // ======================================
 // LOGIN ADMINISTRATOR
 // ======================================
@@ -23,7 +57,7 @@ app.post("/api/login", async (req, res) => {
     if (!username || !password) {
       return res.status(400).json({
         status: "error",
-        message: "Username dan password wajib diisi"
+        message: "Username dan password wajib diisi",
       });
     }
 
@@ -35,7 +69,7 @@ app.post("/api/login", async (req, res) => {
     if (result.rows.length === 0) {
       return res.status(401).json({
         status: "error",
-        message: "Username atau password salah"
+        message: "Username atau password salah",
       });
     }
 
@@ -49,7 +83,7 @@ app.post("/api/login", async (req, res) => {
     if (!passwordValid) {
       return res.status(401).json({
         status: "error",
-        message: "Username atau password salah"
+        message: "Username atau password salah",
       });
     }
 
@@ -57,7 +91,7 @@ app.post("/api/login", async (req, res) => {
       {
         id: admin.id,
         username: admin.username,
-        role: admin.role
+        role: admin.role,
       },
       process.env.JWT_SECRET,
       { expiresIn: "8h" }
@@ -70,20 +104,22 @@ app.post("/api/login", async (req, res) => {
       admin: {
         username: admin.username,
         display_name: admin.display_name,
-        role: admin.role
-      }
+        role: admin.role,
+      },
     });
-
   } catch (error) {
     console.error("Login error:", error);
 
     res.status(500).json({
       status: "error",
-      message: "Terjadi kesalahan pada server"
+      message: "Terjadi kesalahan pada server",
     });
   }
 });
 
+// ======================================
+// RUTE BANTUAN (CEK TABEL & KONEKSI)
+// ======================================
 
 app.get("/api/tables", async (req, res) => {
   try {
@@ -99,11 +135,10 @@ app.get("/api/tables", async (req, res) => {
     console.error(error);
     res.status(500).json({
       status: "error",
-      message: "Gagal mengambil daftar tabel"
+      message: "Gagal mengambil daftar tabel",
     });
   }
 });
-
 
 const allowedTables = [
   "mastertrip_ads",
@@ -111,44 +146,38 @@ const allowedTables = [
   "mastertrip_mini",
   "relay_ols",
   "relay_ufr_island",
-  "relay_ufr_tahapan"
+  "relay_ufr_tahapan",
 ];
 
-// API untuk mengambil isi tabel
 app.get("/api/data/:table", async (req, res) => {
   try {
     const table = req.params.table;
 
-    // Memastikan tabel termasuk daftar yang diizinkan
     if (!allowedTables.includes(table)) {
       return res.status(400).json({
         status: "error",
-        message: "Nama tabel tidak diizinkan"
+        message: "Nama tabel tidak diizinkan",
       });
     }
 
-    const result = await pool.query(
-      `SELECT * FROM public."${table}"`
-    );
+    const result = await pool.query(`SELECT * FROM public."${table}"`);
 
     res.json({
       status: "success",
       table: table,
       total: result.rowCount,
-      data: result.rows
+      data: result.rows,
     });
-
   } catch (error) {
     console.error(error);
 
     res.status(500).json({
       status: "error",
-      message: "Gagal mengambil data tabel"
+      message: "Gagal mengambil data tabel",
     });
   }
 });
 
-// Tes koneksi PostgreSQL
 app.get("/api/test-db", async (req, res) => {
   try {
     const result = await pool.query("SELECT NOW()");
@@ -156,74 +185,327 @@ app.get("/api/test-db", async (req, res) => {
     res.json({
       status: "success",
       message: "Berhasil terhubung ke PostgreSQL",
-      waktu: result.rows[0].now
+      waktu: result.rows[0].now,
     });
   } catch (error) {
     console.error(error);
     res.status(500).json({
       status: "error",
-      message: "Gagal terhubung ke PostgreSQL"
+      message: "Gagal terhubung ke PostgreSQL",
     });
   }
 });
 
+// ======================================
+// PETA KATEGORI -> TABEL -> NAMA KOLOM
+// (sesuai struktur tabel di pgAdmin)
+// ======================================
 
-// Mengambil dan menyatukan data dari seluruh tabel peralatan
+// Kolom Mastertrip (huruf kecil)
+const mastertripCols = (
+  equipment,
+  dnp3_04 = "dnp3(0.4)",
+  dnp3_18 = "dnp3(.18)"
+) => ({
+  no: "no",
+  gi: "gi",
+  equipment,
+  brand: "merek",
+  type: "type",
+  serial: "no_sery",
+  setting: "setting",
+  target: "target",
+  terpasang: "terpasang",
+  scanning: "scaning",
+  rekom: "rekom",
+  ip: "ip",
+  gps: "gps",
+  dnp3_04,
+  dnp3_18,
+  heartbeat: "heartbrid",
+  wd: "wd",
+  keterangan: "keterangan",
+});
+
+// Kolom Relay (huruf besar)
+const relayCols = (equipment, target, heartbeat) => ({
+  no: "NO",
+  gi: "GI",
+  equipment,
+  brand: "MEREK",
+  type: "TYPE",
+  serial: "NO SERY",
+  setting: "SETTING",
+  target,
+  terpasang: "Terpasang",
+  scanning: "Scaning",
+  rekom: "Rekom",
+  ip: "IP",
+  gps: "GPS",
+  dnp3_04: "DNP3(0.4)",
+  dnp3_18: "DNP3(.18)",
+  heartbeat,
+  wd: "WD",
+  keterangan: "KETERANGAN",
+});
+
+const TABLE_CONFIG = [
+  {
+    category: "Mastertrip Mini",
+    table: "mastertrip_mini",
+    kind: "mastertrip",
+    cols: mastertripCols("sel_489", "dnp3_0_4", "dnp3_18"),
+  },
+  {
+    category: "Mastertrip DS",
+    table: "mastertrip_ds",
+    kind: "mastertrip",
+    cols: mastertripCols("mastertrip"),
+  },
+  {
+    category: "Mastertrip ADS",
+    table: "mastertrip_ads",
+    kind: "mastertrip",
+    cols: mastertripCols("mastertrip"),
+  },
+  {
+    category: "Relay UFR Island",
+    table: "relay_ufr_island",
+    kind: "ufr",
+    cols: relayCols("UFR", "Target", "Heartbrid"),
+  },
+  {
+    category: "Relay UFR Tahapan",
+    table: "relay_ufr_tahapan",
+    kind: "ufr",
+    cols: relayCols("UFR", "Target Trafo", "HeartBeat"),
+  },
+  {
+    category: "Relay OLS",
+    table: "relay_ols",
+    kind: "ols",
+    cols: relayCols("OLS/UFR/ISLAND", "BAY", "Heartbeat"),
+  },
+];
+
+// Field yang disimpan (selain nomor urut)
+const FIELDS = [
+  "gi",
+  "equipment",
+  "brand",
+  "type",
+  "serial",
+  "setting",
+  "target",
+  "terpasang",
+  "scanning",
+  "rekom",
+  "ip",
+  "gps",
+  "dnp3_04",
+  "dnp3_18",
+  "heartbeat",
+  "wd",
+  "keterangan",
+];
+
+const getConfigByCategory = (category) =>
+  TABLE_CONFIG.find((item) => item.category === category);
+
+const getConfigByTable = (table) =>
+  TABLE_CONFIG.find((item) => item.table === table);
+
+// id dari frontend berbentuk "nama_tabel-no"
+const parseId = (id) => {
+  const index = String(id).indexOf("-");
+  if (index <= 0) return null;
+
+  return {
+    table: id.slice(0, index),
+    no: id.slice(index + 1),
+  };
+};
+
+// Teks kosong disimpan sebagai NULL
+const toValue = (value) => {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  return text === "" ? null : text;
+};
+
+// Mengambil nilai dari form sesuai jenis tabel
+const extractValues = (config, body) => {
+  let equipment;
+  let target;
+
+  if (config.kind === "ols") {
+    equipment = body.olsUfrIsland || body.ufr || body.equipment;
+    target = body.bay;
+  } else if (config.kind === "ufr") {
+    equipment = body.ufr || body.equipment || body.olsUfrIsland;
+    target = body.target;
+  } else {
+    equipment = body.ufr || body.equipment || body.olsUfrIsland;
+    target = body.targetTrafo;
+  }
+
+  return {
+    gi: toValue(body.gi),
+    equipment: toValue(equipment),
+    brand: toValue(body.brand),
+    type: toValue(body.type),
+    serial: toValue(body.serial),
+    setting: toValue(body.setting),
+    target: toValue(target),
+    terpasang: toValue(body.terpasang),
+    scanning: toValue(body.scanning),
+    rekom: toValue(body.rekom),
+    ip: toValue(body.ip),
+    gps: toValue(body.gps),
+    dnp3_04: toValue(body.dnp3_04),
+    dnp3_18: toValue(body.dnp3_18),
+    heartbeat: toValue(body.heartbeat),
+    wd: toValue(body.wd),
+    keterangan: toValue(body.keterangan),
+  };
+};
+
+// Mengubah baris database menjadi bentuk yang dibaca frontend
+const mapRow = (config, row) => {
+  const col = (field) => row[config.cols[field]] ?? null;
+  const no = col("no");
+  const equipment = col("equipment");
+  const target = col("target");
+
+  return {
+    id: `${config.table}-${no}`,
+    category: config.category,
+    no,
+    gi: col("gi"),
+    equipment,
+    ufr: equipment,
+    olsUfrIsland: equipment,
+    brand: col("brand"),
+    type: col("type"),
+    serial: col("serial"),
+    setting: col("setting"),
+    target,
+    targetTrafo: target,
+    bay: config.kind === "ols" ? target : null,
+    terpasang: col("terpasang"),
+    scanning: col("scanning"),
+    rekom: col("rekom"),
+    ip: col("ip"),
+    gps: col("gps"),
+    dnp3_04: col("dnp3_04"),
+    dnp3_18: col("dnp3_18"),
+    heartbeat: col("heartbeat"),
+    wd: col("wd"),
+    keterangan: col("keterangan"),
+    equipmentStatus: null,
+    scanDate: null,
+  };
+};
+
+// Nomor urut berikutnya untuk tabel (tabel tidak punya kolom id)
+const getNextNo = async (db, config) => {
+  const noCol = config.cols.no;
+
+  const result = await db.query(`
+    SELECT COALESCE(
+      MAX(
+        CASE WHEN "${noCol}"::text ~ '^[0-9]+$'
+          THEN ("${noCol}"::text)::bigint
+        END
+      ), 0
+    ) + 1 AS next
+    FROM public."${config.table}"
+  `);
+
+  return String(result.rows[0].next);
+};
+
+const countRows = async (db, config, no) => {
+  const result = await db.query(
+    `SELECT COUNT(*)::int AS total
+     FROM public."${config.table}"
+     WHERE "${config.cols.no}"::text = $1`,
+    [no]
+  );
+
+  return result.rows[0].total;
+};
+
+const insertRow = async (db, config, body) => {
+  const no = await getNextNo(db, config);
+  const values = extractValues(config, body);
+
+  const columns = [config.cols.no, ...FIELDS.map((f) => config.cols[f])];
+  const params = [no, ...FIELDS.map((f) => values[f])];
+
+  const columnSql = columns.map((c) => `"${c}"`).join(", ");
+  const placeholderSql = params.map((_, i) => `$${i + 1}`).join(", ");
+
+  const result = await db.query(
+    `INSERT INTO public."${config.table}" (${columnSql})
+     VALUES (${placeholderSql})
+     RETURNING *`,
+    params
+  );
+
+  return mapRow(config, result.rows[0]);
+};
+
+const updateRow = async (db, config, no, body) => {
+  const values = extractValues(config, body);
+
+  const setSql = FIELDS.map(
+    (f, i) => `"${config.cols[f]}" = $${i + 1}`
+  ).join(", ");
+
+  const params = [...FIELDS.map((f) => values[f]), no];
+
+  const result = await db.query(
+    `UPDATE public."${config.table}"
+     SET ${setSql}
+     WHERE "${config.cols.no}"::text = $${FIELDS.length + 1}
+     RETURNING *`,
+    params
+  );
+
+  return mapRow(config, result.rows[0]);
+};
+
+const deleteRow = async (db, config, no) => {
+  await db.query(
+    `DELETE FROM public."${config.table}"
+     WHERE "${config.cols.no}"::text = $1`,
+    [no]
+  );
+};
+
+// ======================================
+// AMBIL SEMUA DATA PERALATAN
+// ======================================
+
 app.get("/api/equipment", async (req, res) => {
   try {
-    const tables = [
-      { table: "mastertrip_mini", category: "Mastertrip Mini" },
-      { table: "mastertrip_ds", category: "Mastertrip DS" },
-      { table: "mastertrip_ads", category: "Mastertrip ADS" },
-      { table: "relay_ufr_island", category: "Relay UFR Island" },
-      { table: "relay_ufr_tahapan", category: "Relay UFR Tahapan" },
-      { table: "relay_ols", category: "Relay OLS" },
-    ];
-
     const allData = [];
 
-    for (const item of tables) {
-      const result = await pool.query(
-        `SELECT * FROM public."${item.table}"`
-      );
+    for (const config of TABLE_CONFIG) {
+      const noCol = config.cols.no;
+
+      const result = await pool.query(`
+        SELECT * FROM public."${config.table}"
+        ORDER BY
+          CASE WHEN "${noCol}"::text ~ '^[0-9]+$'
+            THEN ("${noCol}"::text)::bigint
+          END NULLS LAST,
+          "${noCol}"::text
+      `);
 
       for (const row of result.rows) {
-        const get = (...keys) => {
-          for (const key of keys) {
-            if (row[key] !== undefined) return row[key];
-          }
-          return null;
-        };
-
-        allData.push({
-          id: `${item.table}-${get("no", "NO")}`,
-          category: item.category,
-          no: get("no", "NO"),
-          gi: get("gi", "GI"),
-          equipment: get(
-            "mastertrip",
-            "sel_489",
-            "UFR",
-            "OLS/UFR/ISLAND"
-          ),
-          brand: get("merek", "MEREK"),
-          type: get("type", "TYPE"),
-          serial: get("no_sery", "NO SERY"),
-          setting: get("setting", "SETTING"),
-          targetTrafo: get("target", "Target", "Target Trafo"),
-          terpasang: get("terpasang", "Terpasang"),
-          scanning: get("scaning", "Scaning"),
-          rekom: get("rekom", "Rekom"),
-          ip: get("ip", "IP"),
-          gps: get("gps", "GPS"),
-          dnp3_04: get("dnp3_0_4", "dnp3(0.4)", "DNP3(0.4)"),
-          dnp3_18: get("dnp3_18", "dnp3(.18)", "DNP3(.18)"),
-          heartbeat: get("heartbrid", "HeartBeat", "Heartbeat"),
-          wd: get("wd", "WD"),
-          keterangan: get("keterangan", "KETERANGAN"),
-          equipmentStatus: null,
-          scanDate: null,
-        });
+        allData.push(mapRow(config, row));
       }
     }
 
@@ -237,6 +519,169 @@ app.get("/api/equipment", async (req, res) => {
     res.status(500).json({
       status: "error",
       message: "Gagal mengambil seluruh data peralatan",
+    });
+  }
+});
+
+// ======================================
+// TAMBAH PERALATAN
+// ======================================
+
+app.post("/api/equipment", verifyToken, async (req, res) => {
+  try {
+    const config = getConfigByCategory(req.body.category);
+
+    if (!config) {
+      return res.status(400).json({
+        status: "error",
+        message: "Kategori peralatan tidak dikenal.",
+      });
+    }
+
+    if (!toValue(req.body.gi) || !toValue(req.body.serial)) {
+      return res.status(400).json({
+        status: "error",
+        message: "GI dan nomor seri wajib diisi.",
+      });
+    }
+
+    const saved = await insertRow(pool, config, req.body);
+
+    res.status(201).json({
+      status: "success",
+      message: "Data peralatan berhasil ditambahkan.",
+      data: saved,
+    });
+  } catch (error) {
+    console.error("Gagal menambah data:", error);
+    res.status(500).json({
+      status: "error",
+      message: "Gagal menyimpan ke database: " + error.message,
+    });
+  }
+});
+
+// ======================================
+// EDIT PERALATAN
+// ======================================
+
+app.put("/api/equipment/:id", verifyToken, async (req, res) => {
+  const parsed = parseId(req.params.id);
+  const oldConfig = parsed && getConfigByTable(parsed.table);
+
+  if (!oldConfig) {
+    return res.status(400).json({
+      status: "error",
+      message: "ID peralatan tidak valid.",
+    });
+  }
+
+  if (!toValue(req.body.gi) || !toValue(req.body.serial)) {
+    return res.status(400).json({
+      status: "error",
+      message: "GI dan nomor seri wajib diisi.",
+    });
+  }
+
+  // Jika kategori diubah, data dipindah ke tabel kategori baru
+  const newConfig = getConfigByCategory(req.body.category) || oldConfig;
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const total = await countRows(client, oldConfig, parsed.no);
+
+    if (total === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({
+        status: "error",
+        message: "Data peralatan tidak ditemukan.",
+      });
+    }
+
+    if (total > 1) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        status: "error",
+        message:
+          "Ada lebih dari satu baris dengan nomor yang sama di tabel. Rapikan nomor urut di database terlebih dahulu.",
+      });
+    }
+
+    let saved;
+
+    if (newConfig.table === oldConfig.table) {
+      saved = await updateRow(client, oldConfig, parsed.no, req.body);
+    } else {
+      saved = await insertRow(client, newConfig, req.body);
+      await deleteRow(client, oldConfig, parsed.no);
+    }
+
+    await client.query("COMMIT");
+
+    res.json({
+      status: "success",
+      message: "Data peralatan berhasil diperbarui.",
+      data: saved,
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Gagal mengubah data:", error);
+    res.status(500).json({
+      status: "error",
+      message: "Gagal memperbarui database: " + error.message,
+    });
+  } finally {
+    client.release();
+  }
+});
+
+// ======================================
+// HAPUS PERALATAN
+// ======================================
+
+app.delete("/api/equipment/:id", verifyToken, async (req, res) => {
+  const parsed = parseId(req.params.id);
+  const config = parsed && getConfigByTable(parsed.table);
+
+  if (!config) {
+    return res.status(400).json({
+      status: "error",
+      message: "ID peralatan tidak valid.",
+    });
+  }
+
+  try {
+    const total = await countRows(pool, config, parsed.no);
+
+    if (total === 0) {
+      return res.status(404).json({
+        status: "error",
+        message: "Data peralatan tidak ditemukan.",
+      });
+    }
+
+    if (total > 1) {
+      return res.status(409).json({
+        status: "error",
+        message:
+          "Ada lebih dari satu baris dengan nomor yang sama di tabel. Rapikan nomor urut di database terlebih dahulu.",
+      });
+    }
+
+    await deleteRow(pool, config, parsed.no);
+
+    res.json({
+      status: "success",
+      message: "Data peralatan berhasil dihapus.",
+    });
+  } catch (error) {
+    console.error("Gagal menghapus data:", error);
+    res.status(500).json({
+      status: "error",
+      message: "Gagal menghapus dari database: " + error.message,
     });
   }
 });
