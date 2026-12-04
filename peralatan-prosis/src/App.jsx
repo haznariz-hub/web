@@ -128,7 +128,8 @@ const emptyForm = {
   brand: "",
   type: "",
   serial: "",
-  status: "IS",
+  status_id: "",
+  keterangan_kondisi: "",
   scanDate: new Date().toISOString().slice(0, 10),
 
   // Mastertrip dan Relay
@@ -257,6 +258,7 @@ function App() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [statusOptions, setStatusOptions] = useState([]);
 
   const [history, setHistory] = useState(() =>
     getSavedData("prosis-history", [])
@@ -328,6 +330,36 @@ function App() {
     };
 
     fetchEquipment();
+  }, [admin]);
+
+  // ==========================================
+  // MENGAMBIL DAFTAR STATUS DARI POSTGRESQL
+  // ==========================================
+
+  useEffect(() => {
+    if (!admin) return;
+
+    const fetchStatus = async () => {
+      try {
+        const response = await fetch("http://localhost:5000/api/status");
+
+        if (!response.ok) {
+          throw new Error("Gagal mengambil daftar status.");
+        }
+
+        const result = await response.json();
+
+        if (result.status !== "success") {
+          throw new Error("Daftar status tidak berhasil dimuat.");
+        }
+
+        setStatusOptions(result.data);
+      } catch (err) {
+        console.error("Kesalahan mengambil status:", err);
+      }
+    };
+
+    fetchStatus();
   }, [admin]);
 
   // ==========================================
@@ -2229,6 +2261,37 @@ function App() {
                     </div>
                   </>
                 )}
+
+                {/* STATUS PERALATAN */}
+                <div className="form-group">
+                  <label>Status</label>
+                  <select
+                    name="status_id"
+                    value={form.status_id}
+                    onChange={handleFormChange}
+                  >
+                    <option value="">Pilih Status</option>
+                    {statusOptions.map((status) => (
+                      <option
+                        key={status.id_status}
+                        value={status.id_status}
+                      >
+                        {status.nama_status}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* KETERANGAN KONDISI */}
+                <div className="form-group">
+                  <label>Keterangan Kondisi</label>
+                  <textarea
+                    name="keterangan_kondisi"
+                    value={form.keterangan_kondisi}
+                    onChange={handleFormChange}
+                    placeholder="Masukkan kondisi peralatan"
+                  />
+                </div>
               </div>
 
               <div className="modal-actions">

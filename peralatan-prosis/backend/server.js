@@ -225,6 +225,8 @@ const mastertripCols = (
   heartbeat: "heartbrid",
   wd: "wd",
   keterangan: "keterangan",
+  status_id: "status_id",
+  keterangan_kondisi: "keterangan_kondisi",
 });
 
 // Kolom Relay (huruf besar)
@@ -247,6 +249,8 @@ const relayCols = (equipment, target, heartbeat) => ({
   heartbeat,
   wd: "WD",
   keterangan: "KETERANGAN",
+  status_id: "status_id",
+  keterangan_kondisi: "keterangan_kondisi",
 });
 
 const TABLE_CONFIG = [
@@ -307,6 +311,8 @@ const FIELDS = [
   "heartbeat",
   "wd",
   "keterangan",
+  "status_id",
+  "keterangan_kondisi",
 ];
 
 const getConfigByCategory = (category) =>
@@ -367,6 +373,8 @@ const extractValues = (config, body) => {
     heartbeat: toValue(body.heartbeat),
     wd: toValue(body.wd),
     keterangan: toValue(body.keterangan),
+    status_id: toValue(body.status_id),
+    keterangan_kondisi: toValue(body.keterangan_kondisi),
   };
 };
 
@@ -402,6 +410,9 @@ const mapRow = (config, row) => {
     heartbeat: col("heartbeat"),
     wd: col("wd"),
     keterangan: col("keterangan"),
+    status_id: row.status_id ?? "",
+    status: row.nama_status ?? "",
+    keterangan_kondisi: row.keterangan_kondisi ?? "",
     equipmentStatus: null,
     scanDate: null,
   };
@@ -485,6 +496,32 @@ const deleteRow = async (db, config, no) => {
 };
 
 // ======================================
+// AMBIL DAFTAR STATUS PERALATAN
+// ======================================
+
+app.get("/api/status", async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT id_status, nama_status
+      FROM public.status_peralatan
+      ORDER BY id_status
+    `);
+
+    res.json({
+      status: "success",
+      data: result.rows,
+    });
+  } catch (error) {
+    console.error("Gagal mengambil daftar status:", error);
+
+    res.status(500).json({
+      status: "error",
+      message: "Gagal mengambil daftar status peralatan",
+    });
+  }
+});
+
+// ======================================
 // AMBIL SEMUA DATA PERALATAN
 // ======================================
 
@@ -496,13 +533,18 @@ app.get("/api/equipment", async (req, res) => {
       const noCol = config.cols.no;
 
       const result = await pool.query(`
-        SELECT * FROM public."${config.table}"
-        ORDER BY
-          CASE WHEN "${noCol}"::text ~ '^[0-9]+$'
-            THEN ("${noCol}"::text)::bigint
-          END NULLS LAST,
-          "${noCol}"::text
-      `);
+      SELECT
+        peralatan.*,
+        status.nama_status
+      FROM public."${config.table}" AS peralatan
+      LEFT JOIN public.status_peralatan AS status
+        ON peralatan.status_id = status.id_status
+      ORDER BY
+        CASE WHEN peralatan."${noCol}"::text ~ '^[0-9]+$'
+          THEN (peralatan."${noCol}"::text)::bigint
+        END NULLS LAST,
+        peralatan."${noCol}"::text
+    `);
 
       for (const row of result.rows) {
         allData.push(mapRow(config, row));
