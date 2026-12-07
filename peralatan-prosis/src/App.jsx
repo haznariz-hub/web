@@ -46,7 +46,7 @@ const mastertripColumns = [
   { key: "heartbeat", label: "Heartbeat" },
   { key: "wd", label: "WD" },
   { key: "keterangan", label: "Keterangan" },
-  { key: "status_id", label: "Status" },
+  { key: "status", label: "Status" },
   { key: "keterangan_kondisi", label: "Keterangan Kondisi" },
 ];
 
@@ -69,7 +69,7 @@ const relayUfrColumns = [
   { key: "heartbeat", label: "Heartbeat" },
   { key: "wd", label: "WD" },
   { key: "keterangan", label: "Keterangan" },
-  { key: "status_id", label: "Status" },
+  { key: "status", label: "Status" },
   { key: "keterangan_kondisi", label: "Keterangan Kondisi" },
 ];
 
@@ -92,7 +92,7 @@ const relayOLSColumns = [
   { key: "heartbeat", label: "Heartbeat" },
   { key: "wd", label: "WD" },
   { key: "keterangan", label: "Keterangan" },
-  { key: "status_id", label: "Status" },
+  { key: "status", label: "Status" },
   { key: "keterangan_kondisi", label: "Keterangan Kondisi" },
 ];
 
@@ -382,8 +382,21 @@ function App() {
   // ==========================================
 
   const equipmentData = useMemo(
-    () => data.filter((item) => categories.includes(item.category)),
-    [data]
+  () =>
+    data
+      .filter((item) => categories.includes(item.category))
+      .map((item) => {
+        // Cocokkan status_id (angka) dengan nama status (IS/PP/OOS)
+        const foundStatus = statusOptions.find(
+          (status) => String(status.id_status) === String(item.status_id)
+        );
+
+        return {
+          ...item,
+          status: foundStatus ? foundStatus.nama_status : item.status || "",
+        };
+      }),
+    [data, statusOptions]
   );
 
   const giOptions = useMemo(() => {
@@ -603,10 +616,21 @@ function App() {
 
     const normalizedSerial = String(form.serial).trim().toLowerCase();
 
-    const duplicate = equipmentData.some(
+      const originalItem = editing
+    ? equipmentData.find((item) => String(item.id) === String(editing))
+    : null;
+
+  const serialChanged =
+    !originalItem ||
+    String(originalItem.serial ?? "").trim().toLowerCase() !==
+      normalizedSerial;
+
+  const duplicate =
+    serialChanged &&
+    equipmentData.some(
       (item) =>
         String(item.serial ?? "").trim().toLowerCase() ===
-          normalizedSerial && item.id !== editing
+          normalizedSerial && String(item.id) !== String(editing)
     );
 
     if (duplicate) {
@@ -728,7 +752,7 @@ function App() {
       { key: "brand", label: "Brand" },
       { key: "type", label: "Type" },
       { key: "serial", label: "Serial Number" },
-      { key: "status_id", label: "Status" },
+      { key: "status", label: "Status" },
       { key: "keterangan_kondisi", label: "Keterangan Kondisi" },
     ];
   };
@@ -945,7 +969,7 @@ function App() {
       { key: "heartbeat", label: "Heartbeat" },
       { key: "wd", label: "WD" },
       { key: "keterangan", label: "Keterangan" },
-      { key: "status_id", label: "Status" },
+      { key: "status", label: "Status" },
       { key: "keterangan_kondisi", label: "Keterangan Kondisi" },
     ];
 
