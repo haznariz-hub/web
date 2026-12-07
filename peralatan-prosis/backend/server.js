@@ -47,6 +47,43 @@ const verifyToken = (req, res, next) => {
 };
 
 // ======================================
+// CEK ROLE & CATAT RIWAYAT
+// ======================================
+
+const requireRole = (...allowed) => (req, res, next) => {
+  if (!allowed.includes(req.user?.role)) {
+    return res.status(403).json({
+      status: "error",
+      message: "Anda tidak memiliki akses untuk aksi ini.",
+    });
+  }
+  next();
+};
+
+// Gagal menulis riwayat tidak membatalkan aksi utama
+const writeRiwayat = async (user, aksi, item) => {
+  try {
+    await pool.query(
+      `INSERT INTO public.riwayat
+        (aksi, user_id, nama_user, role, category, gi, equipment, serial)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        aksi,
+        user.id,
+        user.display_name || user.username,
+        user.role,
+        item.category,
+        item.gi,
+        item.equipment,
+        item.serial,
+      ]
+    );
+  } catch (error) {
+    console.error("Gagal menulis riwayat:", error);
+  }
+};
+
+// ======================================
 // LOGIN ADMINISTRATOR
 // ======================================
 
@@ -90,6 +127,7 @@ app.post("/api/login", async (req, res) => {
     const token = jwt.sign(
       {
         id: admin.id,
+        display_name: admin.display_name,
         username: admin.username,
         role: admin.role,
       },
@@ -566,17 +604,65 @@ app.get("/api/equipment", async (req, res) => {
 });
 
 // ======================================
-// TAMBAH PERALATAN
+// TAMBAH PERALATAN (admin & petugas)
 // ======================================
 
-app.post("/api/equipment", verifyToken, async (req, res) => {
-  try {
-    const config = getConfigByCategory(req.body.category);
+app.post(
+  "/api/equipment",
+  verifyToken,
+  requireRole("admin", "petugas"),
+  async (req, res) => {
+    try {
+      const config = getConfigByCategory(req.body.category);
 
-    if (!config) {
+      if (!config) {
+        return res.status(400).json({
+          status: "error",
+          message: "Kategori peralatan tidak dikenal.",
+        });
+      }
+
+      if (!toValue(req.body.gi) || !toValue(req.body.serial)) {
+        return res.status(400).json({
+          status: "error",
+          message: "GI dan nomor seri wajib diisi.",
+        });
+      }
+
+      const saved = await insertRow(pool, config, req.body);
+      await writeRiwayat(req.user, "Tambah Data", saved);
+
+      res.status(201).json({
+        status: "success",
+        message: "Data peralatan berhasil ditambahkan.",
+        data: saved,
+      });
+    } catch (error) {
+      console.error("Gagal menambah data:", error);
+      res.status(500).json({
+        status: "error",
+        message: "Gagal menyimpan ke database: " + error.message,
+      });
+    }
+  }
+);
+
+// ======================================
+// EDIT PERALATAN (admin & petugas)
+// ======================================
+
+app.put(
+  "/api/equipment/:id",
+  verifyToken,
+  requireRole("admin", "petugas"),
+  async (req, res) => {
+    const parsed = parseId(req.params.id);
+    const oldConfig = parsed && getConfigByTable(parsed.table);
+
+    if (!oldConfig) {
       return res.status(400).json({
         status: "error",
-        message: "Kategori peralatan tidak dikenal.",
+        message: "ID peralatan tidak valid.",
       });
     }
 
@@ -587,147 +673,211 @@ app.post("/api/equipment", verifyToken, async (req, res) => {
       });
     }
 
-    const saved = await insertRow(pool, config, req.body);
+    // Jika kategori diubah, data dipindah ke tabel kategori baru
+    const newConfig = getConfigByCategory(req.body.category) || oldConfig;
 
-    res.status(201).json({
-      status: "success",
-      message: "Data peralatan berhasil ditambahkan.",
-      data: saved,
-    });
-  } catch (error) {
-    console.error("Gagal menambah data:", error);
-    res.status(500).json({
-      status: "error",
-      message: "Gagal menyimpan ke database: " + error.message,
-    });
-  }
-});
+    const client = await pool.connect();
 
-// ======================================
-// EDIT PERALATAN
-// ======================================
+    try {
+      await client.query("BEGIN");
 
-app.put("/api/equipment/:id", verifyToken, async (req, res) => {
-  const parsed = parseId(req.params.id);
-  const oldConfig = parsed && getConfigByTable(parsed.table);
+      const total = await countRows(client, oldConfig, parsed.no);
 
-  if (!oldConfig) {
-    return res.status(400).json({
-      status: "error",
-      message: "ID peralatan tidak valid.",
-    });
-  }
+      if (total === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({
+          status: "error",
+          message: "Data peralatan tidak ditemukan.",
+        });
+      }
 
-  if (!toValue(req.body.gi) || !toValue(req.body.serial)) {
-    return res.status(400).json({
-      status: "error",
-      message: "GI dan nomor seri wajib diisi.",
-    });
-  }
+      if (total > 1) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          status: "error",
+          message:
+            "Ada lebih dari satu baris dengan nomor yang sama di tabel. Rapikan nomor urut di database terlebih dahulu.",
+        });
+      }
 
-  // Jika kategori diubah, data dipindah ke tabel kategori baru
-  const newConfig = getConfigByCategory(req.body.category) || oldConfig;
+      let saved;
 
-  const client = await pool.connect();
+      if (newConfig.table === oldConfig.table) {
+        saved = await updateRow(client, oldConfig, parsed.no, req.body);
+      } else {
+        saved = await insertRow(client, newConfig, req.body);
+        await deleteRow(client, oldConfig, parsed.no);
+      }
 
-  try {
-    await client.query("BEGIN");
+      await client.query("COMMIT");
+      await writeRiwayat(req.user, "Edit Data", saved);
 
-    const total = await countRows(client, oldConfig, parsed.no);
-
-    if (total === 0) {
+      res.json({
+        status: "success",
+        message: "Data peralatan berhasil diperbarui.",
+        data: saved,
+      });
+    } catch (error) {
       await client.query("ROLLBACK");
-      return res.status(404).json({
+      console.error("Gagal mengubah data:", error);
+      res.status(500).json({
         status: "error",
-        message: "Data peralatan tidak ditemukan.",
+        message: "Gagal memperbarui database: " + error.message,
+      });
+    } finally {
+      client.release();
+    }
+  }
+);
+
+// ======================================
+// HAPUS PERALATAN (admin saja)
+// ======================================
+
+app.delete(
+  "/api/equipment/:id",
+  verifyToken,
+  requireRole("admin"),
+  async (req, res) => {
+    const parsed = parseId(req.params.id);
+    const config = parsed && getConfigByTable(parsed.table);
+
+    if (!config) {
+      return res.status(400).json({
+        status: "error",
+        message: "ID peralatan tidak valid.",
       });
     }
 
-    if (total > 1) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({
+    try {
+      const total = await countRows(pool, config, parsed.no);
+
+      if (total === 0) {
+        return res.status(404).json({
+          status: "error",
+          message: "Data peralatan tidak ditemukan.",
+        });
+      }
+
+      if (total > 1) {
+        return res.status(409).json({
+          status: "error",
+          message:
+            "Ada lebih dari satu baris dengan nomor yang sama di tabel. Rapikan nomor urut di database terlebih dahulu.",
+        });
+      }
+
+      // Ambil data dulu supaya bisa dicatat di riwayat
+      const before = await pool.query(
+        `SELECT * FROM public."${config.table}"
+         WHERE "${config.cols.no}"::text = $1`,
+        [parsed.no]
+      );
+      const info = mapRow(config, before.rows[0]);
+
+      await deleteRow(pool, config, parsed.no);
+      await writeRiwayat(req.user, "Hapus Data", info);
+
+      res.json({
+        status: "success",
+        message: "Data peralatan berhasil dihapus.",
+      });
+    } catch (error) {
+      console.error("Gagal menghapus data:", error);
+      res.status(500).json({
         status: "error",
-        message:
-          "Ada lebih dari satu baris dengan nomor yang sama di tabel. Rapikan nomor urut di database terlebih dahulu.",
+        message: "Gagal menghapus dari database: " + error.message,
       });
     }
-
-    let saved;
-
-    if (newConfig.table === oldConfig.table) {
-      saved = await updateRow(client, oldConfig, parsed.no, req.body);
-    } else {
-      saved = await insertRow(client, newConfig, req.body);
-      await deleteRow(client, oldConfig, parsed.no);
-    }
-
-    await client.query("COMMIT");
-
-    res.json({
-      status: "success",
-      message: "Data peralatan berhasil diperbarui.",
-      data: saved,
-    });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    console.error("Gagal mengubah data:", error);
-    res.status(500).json({
-      status: "error",
-      message: "Gagal memperbarui database: " + error.message,
-    });
-  } finally {
-    client.release();
   }
-});
+);
 
 // ======================================
-// HAPUS PERALATAN
+// RIWAYAT AKTIVITAS
 // ======================================
 
-app.delete("/api/equipment/:id", verifyToken, async (req, res) => {
-  const parsed = parseId(req.params.id);
-  const config = parsed && getConfigByTable(parsed.table);
-
-  if (!config) {
-    return res.status(400).json({
-      status: "error",
-      message: "ID peralatan tidak valid.",
-    });
-  }
-
+app.get("/api/riwayat", verifyToken, async (req, res) => {
   try {
-    const total = await countRows(pool, config, parsed.no);
+    const result = await pool.query(`
+      SELECT id, aksi, nama_user, role, category, gi, equipment, serial, waktu
+      FROM public.riwayat
+      ORDER BY waktu DESC, id DESC
+      LIMIT 500
+    `);
 
-    if (total === 0) {
-      return res.status(404).json({
-        status: "error",
-        message: "Data peralatan tidak ditemukan.",
-      });
-    }
-
-    if (total > 1) {
-      return res.status(409).json({
-        status: "error",
-        message:
-          "Ada lebih dari satu baris dengan nomor yang sama di tabel. Rapikan nomor urut di database terlebih dahulu.",
-      });
-    }
-
-    await deleteRow(pool, config, parsed.no);
-
-    res.json({
-      status: "success",
-      message: "Data peralatan berhasil dihapus.",
-    });
+    res.json({ status: "success", data: result.rows });
   } catch (error) {
-    console.error("Gagal menghapus data:", error);
+    console.error("Gagal mengambil riwayat:", error);
     res.status(500).json({
       status: "error",
-      message: "Gagal menghapus dari database: " + error.message,
+      message: "Gagal mengambil riwayat aktivitas",
     });
   }
 });
+
+app.delete(
+  "/api/riwayat",
+  verifyToken,
+  requireRole("admin"),
+  async (req, res) => {
+    try {
+      await pool.query("DELETE FROM public.riwayat");
+      res.json({ status: "success", message: "Riwayat dihapus." });
+    } catch (error) {
+      console.error("Gagal menghapus riwayat:", error);
+      res.status(500).json({
+        status: "error",
+        message: "Gagal menghapus riwayat",
+      });
+    }
+  }
+);
 
 app.listen(5000, () => {
   console.log("Backend berjalan di http://localhost:5000");
 });
+
+
+
+
+
+
+const pool = require("./db");
+const bcrypt = require("bcryptjs");
+
+async function cekPassword() {
+  try {
+    const db = await pool.query("SELECT current_database() AS nama_db");
+    console.log("Database:", db.rows[0].nama_db);
+
+    const akun = [
+      { username: "petugas", password: "petugas" },
+      { username: "asmen", password: "asmen" },
+    ];
+
+    for (const a of akun) {
+      const result = await pool.query(
+        "SELECT password_hash FROM public.admin_users WHERE username = $1",
+        [a.username]
+      );
+
+      if (result.rows.length === 0) {
+        console.log(a.username, "TIDAK DITEMUKAN");
+        continue;
+      }
+
+      const cocok = await bcrypt.compare(
+        a.password,
+        result.rows[0].password_hash
+      );
+
+      console.log(a.username, cocok ? "PASSWORD COCOK" : "PASSWORD TIDAK COCOK");
+    }
+  } catch (error) {
+    console.error("Error:", error.message);
+  } finally {
+    await pool.end();
+  }
+}
+
+cekPassword();

@@ -105,6 +105,61 @@ const isRelayOLS = (category) =>
 const isMastertrip = (category) =>
   category?.toLowerCase().includes("mastertrip");
 
+
+
+// ==========================================
+// ROLE DAN HAK AKSES
+// ==========================================
+
+const normalizeRole = (role) => {
+  const r = String(role || "").trim().toLowerCase();
+  if (!r) return "admin";
+  if (r.includes("petugas")) return "petugas";
+  if (r.includes("asmen") || r.includes("asisten")) return "asmen";
+  if (r.includes("admin")) return "admin";
+  return "asmen";
+};
+
+const roleLabels = {
+  admin: "Admin",
+  petugas: "Petugas",
+  asmen: "Asisten Manager",
+};
+
+const rolePermissions = {
+  admin: {
+    add: true,
+    edit: true,
+    delete: true,
+    clearHistory: true,
+    menus: ["Dashboard", "Inventory", "Master Data", "Update Asset", "Report View", "History", "Settings"],
+  },
+  petugas: {
+    add: true,
+    edit: true,
+    delete: false,
+    clearHistory: false,
+    menus: ["Dashboard", "Inventory", "Master Data", "Update Asset", "Report View", "History"],
+  },
+  asmen: {
+    add: false,
+    edit: false,
+    delete: false,
+    clearHistory: false,
+    menus: ["Dashboard", "Inventory", "Master Data", "Report View", "History"],
+  },
+};
+
+const menuIcons = {
+  Dashboard: "▦",
+  Inventory: "▤",
+  "Master Data": "▧",
+  "Update Asset": "↻",
+  "Report View": "▥",
+  History: "◷",
+  Settings: "⚙",
+};
+
 // ==========================================
 // FUNGSI BANTU
 // ==========================================
@@ -253,12 +308,18 @@ function App() {
     localStorage.removeItem("prosis-token-expiry");
 
     setAdmin(null);
+    setActive("Dashboard");
+    setHistory([]);
     setData([]);
     setLoginUsername("");
     setLoginPassword("");
     setLoginError("");
   };
 
+  const userRole = normalizeRole(admin?.role);
+  const can = rolePermissions[userRole];
+  const visibleMenus = menuItems.filter((item) => can.menus.includes(item));
+  const userName = admin?.display_name || admin?.username || "-";
   const [active, setActive] = useState("Dashboard");
   const [settingsTab, setSettingsTab] = useState("User");
 
@@ -267,9 +328,41 @@ function App() {
   const [error, setError] = useState("");
   const [statusOptions, setStatusOptions] = useState([]);
 
-  const [history, setHistory] = useState(() =>
-    getSavedData("prosis-history", [])
-  );
+  const [history, setHistory] = useState([]);
+
+  const fetchHistory = async () => {
+    try {
+      const response = await fetch("http://localhost:5000/api/riwayat", {
+        headers: authHeaders(),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Gagal mengambil riwayat.");
+      }
+
+      setHistory(
+        result.data.map((row) => ({
+          id: row.id,
+          action: row.aksi,
+          user: row.nama_user,
+          role:
+            row.role === "admin"
+              ? "Admin"
+              : row.role === "petugas"
+                ? "Petugas"
+                : "Asisten Manager",
+          category: row.category,
+          gi: row.gi,
+          equipment: row.equipment,
+          serial: row.serial,
+          date: new Date(row.waktu).toLocaleString("id-ID"),
+        }))
+      );
+    } catch (err) {
+      console.error("Kesalahan mengambil riwayat:", err);
+    }
+  };
 
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Semua Kategori");
@@ -373,9 +466,10 @@ function App() {
   // LOCAL STORAGE UNTUK RIWAYAT
   // ==========================================
 
-  useEffect(() => {
-    localStorage.setItem("prosis-history", JSON.stringify(history));
-  }, [history]);
+    useEffect(() => {
+    if (admin) fetchHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [admin, active]);
 
   // ==========================================
   // DATA PERALATAN
@@ -495,7 +589,8 @@ function App() {
   // RIWAYAT AKTIVITAS
   // ==========================================
 
-  const addHistory = (action, item) => {
+  const addHistory = () => {
+    fetchHistory();
     const newHistory = {
       id: Date.now() + Math.random(),
       action,
@@ -944,9 +1039,10 @@ function App() {
 
   const renderTable = (
     items,
-    showActions = true,
+    showActionsProp = true,
     categoryFilter = null
   ) => {
+    const showActions = showActionsProp && (can.edit || can.delete);
     const showAllCategories = categoryFilter === "Semua Kategori";
     const allCategoryColumns = [
       { key: "no", label: "No." },
@@ -1121,19 +1217,23 @@ function App() {
                     {showActions && (
                       <td>
                         <div className="inventory-actions">
-                          <button
-                            className="button secondary"
-                            onClick={() => openEdit(item)}
-                          >
-                            Edit
-                          </button>
+                          {can.edit && (
+                            <button
+                              className="button secondary"
+                              onClick={() => openEdit(item)}
+                            >
+                              Edit
+                            </button>
+                          )}
 
-                          <button
-                            className="button danger"
-                            onClick={() => deleteData(item)}
-                          >
-                            Hapus
-                          </button>
+                          {can.delete && (
+                            <button
+                              className="button danger"
+                              onClick={() => deleteData(item)}
+                            >
+                              Hapus
+                            </button>
+                          )}
                         </div>
                       </td>
                     )}
@@ -1373,9 +1473,11 @@ function App() {
           <p>Pengelolaan seluruh data inventaris peralatan Prosis.</p>
         </div>
 
-        <button className="button primary" onClick={openAdd}>
-          + Tambah Peralatan
-        </button>
+        {can.add && (
+          <button className="button primary" onClick={openAdd}>
+            + Tambah Peralatan
+          </button>
+        )}
       </div>
 
       <section className="inventory-panel">
@@ -1731,25 +1833,44 @@ function App() {
             <p>Daftar penambahan, perubahan, dan penghapusan data.</p>
           </div>
 
-          <button
-            className="button danger"
-            onClick={() => {
-              if (
-                window.confirm("Hapus seluruh riwayat aktivitas?")
-              ) {
-                setHistory([]);
-              }
-            }}
-          >
-            Hapus Riwayat
-          </button>
+          {can.clearHistory && (
+            <button
+              className="button danger"
+              onClick={async () => {
+                if (!window.confirm("Hapus seluruh riwayat aktivitas?")) return;
+
+                try {
+                  const response = await fetch(
+                    "http://localhost:5000/api/riwayat",
+                    { method: "DELETE", headers: authHeaders() }
+                  );
+                  if (!response.ok) throw new Error("Server menolak.");
+                  setHistory([]);
+                } catch (err) {
+                  alert("Gagal menghapus riwayat: " + err.message);
+                }
+              }}
+            >
+              Hapus Riwayat
+            </button>
+          )}
         </div>
 
         {history.length > 0 ? (
           history.map((item) => (
             <div className="history-item" key={item.id}>
               <div>
-                <strong>{item.action}</strong>
+                               <strong>
+                  {item.action === "Tambah Data"
+                    ? "Ditambahkan"
+                    : item.action === "Edit Data"
+                      ? "Diedit"
+                      : item.action === "Hapus Data"
+                        ? "Dihapus"
+                        : item.action}
+                  {" oleh "}
+                  {item.role.toLowerCase()} {item.user}
+                </strong>
                 <p>
                   {item.category} - {item.gi} - {item.serial}
                 </p>
@@ -1785,7 +1906,7 @@ function App() {
         User: [
           { label: "Nama Pengguna", value: admin?.display_name || admin?.username || "-" },
           { label: "Username", value: admin?.username || "-" },
-          { label: "Hak Akses", value: admin?.role || "Administrator" },
+          { label: "Hak Akses", value: admin?.role || "roleLabels[userRole]" },
         ],
         Tema: [
           { label: "Tema Tampilan", value: "Botanical Spruce × Muted Cyan" },
@@ -1798,7 +1919,7 @@ function App() {
         ],
         Autentikasi: [
           { label: "Status Login", value: admin ? "Aktif" : "Tidak aktif" },
-          { label: "Jenis Akun", value: admin?.role || "Administrator" },
+          { label: "Jenis Akun", value: admin?.role || "roleLabels[userRole]" },
           { label: "Sesi Login", value: "Maksimal 8 jam" },
         ],
         Sistem: [
@@ -2033,7 +2154,7 @@ function App() {
         <div className="sidebar-label">MENU UTAMA</div>
 
         <nav className="sidebar-nav">
-          {menuItems.map((item, index) => (
+          {visibleMenus.map((item) => (
             <button
               key={item}
               className={`nav-item ${
@@ -2041,9 +2162,7 @@ function App() {
               }`}
               onClick={() => setActive(item)}
             >
-              <span className="nav-icon">
-                {["▦", "▤", "▧", "↻", "▥", "◷", "⚙"][index]}
-              </span>
+              <span className="nav-icon">{menuIcons[item]}</span>
 
               {item}
             </button>
@@ -2081,7 +2200,7 @@ function App() {
 
             <div className="topbar-user-info">
               <strong>{admin.display_name || admin.username}</strong>
-              <span>{admin.role || "Administrator"}</span>
+              <span>{roleLabels[userRole]}</span>
             </div>
           </div>
         </header>
