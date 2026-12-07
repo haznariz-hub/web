@@ -1965,3 +1965,110 @@ textarea::placeholder {
   text-align: center;
   padding: 25px;
 }
+
+.status-donut-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  padding: 16px 8px;
+}
+
+.status-donut {
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.status-donut-inner {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.status-donut-inner strong {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.status-donut-inner span {
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+.status-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 17px;
+}
+
+.status-legend li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.status-legend small {
+  margin-left: 6px;
+  opacity: 0.6;
+  font-size: 13px;
+}
+
+.legend-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.status-boxes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 240px;
+}
+
+.status-boxes-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: #087f70;
+}
+
+.status-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px solid #d9e6e3;
+  border-left: 5px solid #ccc;
+  border-radius: 8px;
+}
+
+.status-box-name {
+  flex: 1;
+  font-size: 14px;
+  color: #1f2937;
+}
+
+.status-box strong {
+  font-size: 16px;
+  color: #1f2937;
+}
+
+.status-box small {
+  font-size: 12px;
+  color: #6b7280;
+}

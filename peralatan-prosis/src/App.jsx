@@ -537,6 +537,14 @@ function App() {
     [data, statusOptions, categories]
   );
 
+
+  // Menghitung jumlah peralatan berdasarkan status
+  const countStatus = (status) => {
+    return equipmentData.filter(
+      (item) => item.status === status
+    ).length;
+  };
+
   const giOptions = useMemo(() => {
     return [...new Set(equipmentData.map((item) => item.gi).filter(Boolean))]
       .sort();
@@ -609,13 +617,22 @@ function App() {
 
   const totalAssets = equipmentData.length;
 
-  const countStatus = (status) =>
-    equipmentData.filter((item) => item.status === status).length;
+  const statusTotal =
+    countStatus("IS") +
+    countStatus("PP") +
+    countStatus("OOS");
 
-  const inServicePercentage =
-    totalAssets > 0
-      ? Math.round((countStatus("IS") / totalAssets) * 100)
-      : 0;
+  const statusPercentages = {
+    IS: statusTotal > 0
+      ? (countStatus("IS") / statusTotal) * 100
+      : 0,
+    PP: statusTotal > 0
+      ? (countStatus("PP") / statusTotal) * 100
+      : 0,
+    OOS: statusTotal > 0
+      ? (countStatus("OOS") / statusTotal) * 100
+      : 0,
+  };
 
   const categoryCounts = categories.map((category) => ({
     name: category,
@@ -633,19 +650,8 @@ function App() {
   // RIWAYAT AKTIVITAS
   // ==========================================
 
-  const addHistory = () => {
+    const addHistory = () => {
     fetchHistory();
-    const newHistory = {
-      id: Date.now() + Math.random(),
-      action,
-      category: item.category,
-      gi: item.gi,
-      equipment: item.equipment,
-      serial: item.serial,
-      date: new Date().toLocaleString("id-ID"),
-    };
-
-    setHistory((previous) => [newHistory, ...previous]);
   };
 
   // ==========================================
@@ -1623,30 +1629,45 @@ function App() {
           </div>
         </section>
 
-        <section className="dashboard-panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Status Peralatan</h2>
-              <p>Persentase peralatan In Service.</p>
-            </div>
+        <div className="status-donut-wrap">
+        <div
+          className="status-donut"
+          style={{
+            background: `conic-gradient(
+              #2ED3A0 0% ${statusPercentages.IS}%,
+              #FFC107 ${statusPercentages.IS}% ${statusPercentages.IS + statusPercentages.PP}%,
+              #FF6B6B ${statusPercentages.IS + statusPercentages.PP}% 100%
+            )`,
+          }}
+        >
+          <div className="status-donut-inner">
+            <strong>{statusPercentages.IS.toFixed(1)}%</strong>
+            <span>In Service</span>
           </div>
+        </div>
 
-          <div className="service-percentage">
-            <div
-              className="percentage-circle"
-              style={{ "--percentage": `${inServicePercentage}%` }}
-            >
-              <strong>{inServicePercentage}%</strong>
-              <span>In Service</span>
-            </div>
-          </div>
+        <div className="status-boxes">
+        <h3 className="status-boxes-title">Status Persentase</h3>
 
-          <div className="status-summary">
-            <p>IS <strong>{countStatus("IS")}</strong></p>
-            <p>PP <strong>{countStatus("PP")}</strong></p>
-            <p>OOS <strong>{countStatus("OOS")}</strong></p>
-          </div>
-        </section>
+        <div className="status-box" style={{ borderLeftColor: "#2ED3A0" }}>
+          <span className="status-box-name">In Service</span>
+          <strong>{statusPercentages.IS.toFixed(1)}%</strong>
+          <small>{countStatus("IS")} unit</small>
+        </div>
+
+        <div className="status-box" style={{ borderLeftColor: "#FFC107" }}>
+          <span className="status-box-name">Perlu Perhatian</span>
+          <strong>{statusPercentages.PP.toFixed(1)}%</strong>
+          <small>{countStatus("PP")} unit</small>
+        </div>
+
+        <div className="status-box" style={{ borderLeftColor: "#FF6B6B" }}>
+          <span className="status-box-name">Out of Service</span>
+          <strong>{statusPercentages.OOS.toFixed(1)}%</strong>
+          <small>{countStatus("OOS")} unit</small>
+        </div>
+      </div>
+      </div>
       </div>
 
       <section className="dashboard-panel">
@@ -1779,7 +1800,7 @@ function App() {
         <div className="inventory-result">
           <span>
             Menampilkan <strong>{visibleData.length}</strong> dari{" "}
-            <strong>{totalAssets}</strong> data peralatan
+            <strong>{statusTotal}</strong> data peralatan
           </span>
 
           <button
@@ -2173,7 +2194,7 @@ function App() {
         User: [
           { label: "Nama Pengguna", value: admin?.display_name || admin?.username || "-" },
           { label: "Username", value: admin?.username || "-" },
-          { label: "Hak Akses", value: admin?.role || "roleLabels[userRole]" },
+          { label: "Hak Akses", value: roleLabels[userRole] },
         ],
         Tema: [
           { label: "Tema Tampilan", value: "Botanical Spruce × Muted Cyan" },
@@ -2186,7 +2207,7 @@ function App() {
         ],
         Autentikasi: [
           { label: "Status Login", value: admin ? "Aktif" : "Tidak aktif" },
-          { label: "Jenis Akun", value: admin?.role || "roleLabels[userRole]" },
+          { label: "Jenis Akun", value: roleLabels[userRole] },
           { label: "Sesi Login", value: "Maksimal 8 jam" },
         ],
         Sistem: [
