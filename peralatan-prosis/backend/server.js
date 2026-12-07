@@ -321,6 +321,53 @@ const getConfigByCategory = (category) =>
 const getConfigByTable = (table) =>
   TABLE_CONFIG.find((item) => item.table === table);
 
+// Tabel umum untuk semua kategori baru buatan admin
+const GENERAL_CONFIG = {
+  category: null,
+  table: "peralatan_lain",
+  kind: "umum",
+  categoryCol: "kategori",
+  cols: {
+    no: "no",
+    gi: "gi",
+    equipment: "equipment",
+    brand: "brand",
+    type: "type",
+    serial: "serial",
+    setting: "setting",
+    target: "target",
+    terpasang: "terpasang",
+    scanning: "scanning",
+    rekom: "rekom",
+    ip: "ip",
+    gps: "gps",
+    dnp3_04: "dnp3_04",
+    dnp3_18: "dnp3_18",
+    heartbeat: "heartbeat",
+    wd: "wd",
+    keterangan: "keterangan",
+    status_id: "status_id",
+    keterangan_kondisi: "keterangan_kondisi",
+  },
+};
+
+// Agar data kategori baru ikut terbaca di daftar peralatan
+TABLE_CONFIG.push(GENERAL_CONFIG);
+
+// Cari tabel tujuan: kategori bawaan dulu, lalu kategori buatan admin
+const resolveConfig = async (category) => {
+  const fixed = getConfigByCategory(category);
+  if (fixed) return fixed;
+
+  const result = await pool.query(
+    `SELECT nama_kategori FROM public.kategori
+     WHERE LOWER(nama_kategori) = LOWER($1)`,
+    [String(category || "").trim()]
+  );
+
+  return result.rows.length > 0 ? GENERAL_CONFIG : null;
+};
+
 // id dari frontend berbentuk "nama_tabel-no"
 const parseId = (id) => {
   const index = String(id).indexOf("-");
@@ -347,6 +394,9 @@ const extractValues = (config, body) => {
   if (config.kind === "ols") {
     equipment = body.olsUfrIsland || body.ufr || body.equipment;
     target = body.bay;
+  } else if (config.kind === "umum") {
+    equipment = body.ufr || body.equipment || body.olsUfrIsland;
+    target = body.target || body.targetTrafo || body.bay;
   } else if (config.kind === "ufr") {
     equipment = body.ufr || body.equipment || body.olsUfrIsland;
     target = body.target;
@@ -387,7 +437,9 @@ const mapRow = (config, row) => {
 
   return {
     id: `${config.table}-${no}`,
-    category: config.category,
+    category: config.categoryCol
+      ? row[config.categoryCol]
+      : config.category,
     no,
     gi: col("gi"),
     equipment,
@@ -454,6 +506,11 @@ const insertRow = async (db, config, body) => {
   const columns = [config.cols.no, ...FIELDS.map((f) => config.cols[f])];
   const params = [no, ...FIELDS.map((f) => values[f])];
 
+  if (config.categoryCol) {
+    columns.push(config.categoryCol);
+    params.push(toValue(body.category));
+  }
+
   const columnSql = columns.map((c) => `"${c}"`).join(", ");
   const placeholderSql = params.map((_, i) => `$${i + 1}`).join(", ");
 
@@ -470,11 +527,16 @@ const insertRow = async (db, config, body) => {
 const updateRow = async (db, config, no, body) => {
   const values = extractValues(config, body);
 
-  const setSql = FIELDS.map(
+  let setSql = FIELDS.map(
     (f, i) => `"${config.cols[f]}" = $${i + 1}`
   ).join(", ");
 
   const params = [...FIELDS.map((f) => values[f]), no];
+
+  if (config.categoryCol) {
+    params.push(toValue(body.category));
+    setSql += `, "${config.categoryCol}" = $${params.length}`;
+  }
 
   const result = await db.query(
     `UPDATE public."${config.table}"
@@ -571,7 +633,7 @@ app.get("/api/equipment", async (req, res) => {
 
 app.post("/api/equipment", verifyToken, async (req, res) => {
   try {
-    const config = getConfigByCategory(req.body.category);
+    const config = await resolveConfig(req.body.category);
 
     if (!config) {
       return res.status(400).json({
@@ -626,7 +688,7 @@ app.put("/api/equipment/:id", verifyToken, async (req, res) => {
   }
 
   // Jika kategori diubah, data dipindah ke tabel kategori baru
-  const newConfig = getConfigByCategory(req.body.category) || oldConfig;
+  const newConfig = (await resolveConfig(req.body.category)) || oldConfig;
 
   const client = await pool.connect();
 
@@ -724,6 +786,232 @@ app.delete("/api/equipment/:id", verifyToken, async (req, res) => {
     res.status(500).json({
       status: "error",
       message: "Gagal menghapus dari database: " + error.message,
+    });
+  }
+});
+
+// ======================================
+// AMBIL DAFTAR KATEGORI
+// ======================================
+
+app.get("/api/kategori", async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT id_kategori, nama_kategori
+      FROM public.kategori
+      ORDER BY id_kategori
+    `);
+
+    res.json({
+      status: "success",
+      data: result.rows,
+    });
+  } catch (error) {
+    console.error("Gagal mengambil kategori:", error);
+    res.status(500).json({
+      status: "error",
+      message: "Gagal mengambil daftar kategori.",
+    });
+  }
+});
+
+// ======================================
+// TAMBAH KATEGORI BARU
+// ======================================
+
+app.post("/api/kategori", verifyToken, async (req, res) => {
+  const nama = String(req.body.nama_kategori || "").trim();
+
+  if (!nama) {
+    return res.status(400).json({
+      status: "error",
+      message: "Nama kategori wajib diisi.",
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO public.kategori (nama_kategori)
+       VALUES ($1)
+       RETURNING id_kategori, nama_kategori`,
+      [nama]
+    );
+
+    res.status(201).json({
+      status: "success",
+      message: "Kategori berhasil ditambahkan.",
+      data: result.rows[0],
+    });
+  } catch (error) {
+    // 23505 = nama kategori sudah ada (UNIQUE)
+    if (error.code === "23505") {
+      return res.status(409).json({
+        status: "error",
+        message: "Kategori tersebut sudah ada.",
+      });
+    }
+
+    console.error("Gagal menambah kategori:", error);
+    res.status(500).json({
+      status: "error",
+      message: "Gagal menyimpan kategori.",
+    });
+  }
+});
+
+// ======================================
+// UBAH NAMA KATEGORI (hanya kategori buatan admin)
+// ======================================
+
+const isBuiltInCategory = (name) =>
+  TABLE_CONFIG.some(
+    (item) =>
+      item.category &&
+      item.category.toLowerCase() === String(name || "").trim().toLowerCase()
+  );
+
+app.put("/api/kategori/:id", verifyToken, async (req, res) => {
+  const nama = String(req.body.nama_kategori || "").trim();
+
+  if (!nama) {
+    return res.status(400).json({
+      status: "error",
+      message: "Nama kategori wajib diisi.",
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const old = await client.query(
+      "SELECT nama_kategori FROM public.kategori WHERE id_kategori = $1",
+      [req.params.id]
+    );
+
+    if (old.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({
+        status: "error",
+        message: "Kategori tidak ditemukan.",
+      });
+    }
+
+    const oldName = old.rows[0].nama_kategori;
+
+    if (isBuiltInCategory(oldName)) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({
+        status: "error",
+        message: "Kategori bawaan tidak dapat diubah.",
+      });
+    }
+
+    if (isBuiltInCategory(nama)) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        status: "error",
+        message: "Nama tersebut sudah dipakai kategori bawaan.",
+      });
+    }
+
+    const result = await client.query(
+      `UPDATE public.kategori
+       SET nama_kategori = $1
+       WHERE id_kategori = $2
+       RETURNING id_kategori, nama_kategori`,
+      [nama, req.params.id]
+    );
+
+    // Data peralatan di kategori ini ikut berganti nama
+    await client.query(
+      "UPDATE public.peralatan_lain SET kategori = $1 WHERE kategori = $2",
+      [nama, oldName]
+    );
+
+    await client.query("COMMIT");
+
+    res.json({
+      status: "success",
+      message: "Kategori berhasil diubah.",
+      data: result.rows[0],
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+
+    if (error.code === "23505") {
+      return res.status(409).json({
+        status: "error",
+        message: "Kategori tersebut sudah ada.",
+      });
+    }
+
+    console.error("Gagal mengubah kategori:", error);
+    res.status(500).json({
+      status: "error",
+      message: "Gagal mengubah kategori.",
+    });
+  } finally {
+    client.release();
+  }
+});
+
+// ======================================
+// HAPUS KATEGORI (hanya kategori buatan admin, tanpa data)
+// ======================================
+
+app.delete("/api/kategori/:id", verifyToken, async (req, res) => {
+  try {
+    const found = await pool.query(
+      "SELECT nama_kategori FROM public.kategori WHERE id_kategori = $1",
+      [req.params.id]
+    );
+
+    if (found.rows.length === 0) {
+      return res.status(404).json({
+        status: "error",
+        message: "Kategori tidak ditemukan.",
+      });
+    }
+
+    const nama = found.rows[0].nama_kategori;
+
+    if (isBuiltInCategory(nama)) {
+      return res.status(403).json({
+        status: "error",
+        message: "Kategori bawaan tidak dapat dihapus.",
+      });
+    }
+
+    const used = await pool.query(
+      `SELECT COUNT(*)::int AS total
+       FROM public.peralatan_lain
+       WHERE kategori = $1`,
+      [nama]
+    );
+
+    if (used.rows[0].total > 0) {
+      return res.status(409).json({
+        status: "error",
+        message: `Kategori masih memiliki ${used.rows[0].total} data peralatan. Hapus atau pindahkan datanya terlebih dahulu.`,
+      });
+    }
+
+    await pool.query(
+      "DELETE FROM public.kategori WHERE id_kategori = $1",
+      [req.params.id]
+    );
+
+    res.json({
+      status: "success",
+      message: "Kategori berhasil dihapus.",
+    });
+  } catch (error) {
+    console.error("Gagal menghapus kategori:", error);
+    res.status(500).json({
+      status: "error",
+      message: "Gagal menghapus kategori.",
     });
   }
 });

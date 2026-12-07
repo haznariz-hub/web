@@ -18,7 +18,7 @@ const menuItems = [
   "Settings",
 ];
 
-const categories = [
+const defaultCategories = [
   "Mastertrip Mini",
   "Mastertrip DS",
   "Mastertrip ADS",
@@ -128,7 +128,7 @@ const getSavedData = (key, fallback) => {
 };
 
 const emptyForm = {
-  category: categories[0],
+  category: defaultCategories[0],
   gi: "",
   equipment: "",
   brand: "",
@@ -266,6 +266,10 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [statusOptions, setStatusOptions] = useState([]);
+  const [categories, setCategories] = useState(defaultCategories);
+  const [newCategory, setNewCategory] = useState("");
+  const [categoryRows, setCategoryRows] = useState([]);
+  const [categoryLoading, setCategoryLoading] = useState(false);
 
   const [history, setHistory] = useState(() =>
     getSavedData("prosis-history", [])
@@ -369,6 +373,46 @@ function App() {
     fetchStatus();
   }, [admin]);
 
+    // ==========================================
+  // MENGAMBIL DAFTAR KATEGORI DARI POSTGRESQL
+  // ==========================================
+
+  useEffect(() => {
+    if (!admin) return;
+
+    const fetchCategories = async () => {
+      try {
+        const response = await fetch("http://localhost:5000/api/kategori");
+
+        if (!response.ok) {
+          throw new Error("Gagal mengambil daftar kategori.");
+        }
+
+        const result = await response.json();
+
+        if (result.status === "success" && result.data.length > 0) {
+          setCategoryRows(result.data);
+          setCategories(
+            result.data.map((item) => {
+              // Samakan dengan nama baku (abaikan huruf besar/kecil)
+              const baku = defaultCategories.find(
+                (name) =>
+                  name.toLowerCase() ===
+                  item.nama_kategori.trim().toLowerCase()
+              );
+
+              return baku || item.nama_kategori;
+            })
+          );
+        }
+      } catch (err) {
+        console.error("Kesalahan mengambil kategori:", err);
+      }
+    };
+
+    fetchCategories();
+  }, [admin]);
+
   // ==========================================
   // LOCAL STORAGE UNTUK RIWAYAT
   // ==========================================
@@ -396,7 +440,7 @@ function App() {
           status: foundStatus ? foundStatus.nama_status : item.status || "",
         };
       }),
-    [data, statusOptions]
+    [data, statusOptions, categories]
   );
 
   const giOptions = useMemo(() => {
@@ -726,6 +770,195 @@ function App() {
     }
   };
 
+    // ==========================================
+  // TAMBAH KATEGORI BARU
+  // ==========================================
+
+  const addCategory = async (event) => {
+    event.preventDefault();
+
+    const nama = newCategory.trim();
+
+    if (!nama) {
+      alert("Nama kategori wajib diisi.");
+      return;
+    }
+
+    const exists = categories.some(
+      (category) => category.toLowerCase() === nama.toLowerCase()
+    );
+
+    if (exists) {
+      alert("Kategori tersebut sudah ada.");
+      return;
+    }
+
+    try {
+      setCategoryLoading(true);
+
+      const response = await fetch("http://localhost:5000/api/kategori", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ nama_kategori: nama }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Gagal menambah kategori.");
+      }
+
+      setCategories((previous) => [
+        ...previous,
+        result.data.nama_kategori,
+      ]);
+
+      setCategoryRows((previous) => [...previous, result.data]);
+      setNewCategory("");
+      alert("Kategori berhasil ditambahkan.");
+    } catch (err) {
+      console.error("Gagal menambah kategori:", err);
+      alert("Gagal menambah kategori: " + err.message);
+    } finally {
+      setCategoryLoading(false);
+    }
+  };
+
+    // ==========================================
+  // EDIT DAN HAPUS KATEGORI
+  // ==========================================
+
+  const findCategoryRow = (category) =>
+    categoryRows.find(
+      (row) =>
+        row.nama_kategori.trim().toLowerCase() ===
+        category.trim().toLowerCase()
+    );
+
+  const editCategory = async (category) => {
+    const row = findCategoryRow(category);
+
+    if (!row) {
+      alert("Data kategori tidak ditemukan. Coba refresh halaman.");
+      return;
+    }
+
+    const input = window.prompt("Ubah nama kategori:", category);
+
+    if (input === null) return;
+
+    const nama = input.trim();
+
+    if (!nama || nama === category) return;
+
+    const exists = categories.some(
+      (item) =>
+        item.toLowerCase() === nama.toLowerCase() &&
+        item.toLowerCase() !== category.toLowerCase()
+    );
+
+    if (exists) {
+      alert("Kategori tersebut sudah ada.");
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/kategori/${row.id_kategori}`,
+        {
+          method: "PUT",
+          headers: authHeaders(),
+          body: JSON.stringify({ nama_kategori: nama }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Gagal mengubah kategori.");
+      }
+
+      const newName = result.data.nama_kategori;
+
+      setCategories((previous) =>
+        previous.map((item) => (item === category ? newName : item))
+      );
+
+      setCategoryRows((previous) =>
+        previous.map((item) =>
+          item.id_kategori === row.id_kategori ? result.data : item
+        )
+      );
+
+      setData((previous) =>
+        previous.map((item) =>
+          item.category === category
+            ? { ...item, category: newName }
+            : item
+        )
+      );
+
+      if (selectedCategory === category) setSelectedCategory(newName);
+      if (reportCategory === category) setReportCategory(newName);
+
+      alert("Kategori berhasil diubah.");
+    } catch (err) {
+      console.error("Gagal mengubah kategori:", err);
+      alert("Gagal mengubah kategori: " + err.message);
+    }
+  };
+
+  const deleteCategory = async (category) => {
+    const row = findCategoryRow(category);
+
+    if (!row) {
+      alert("Data kategori tidak ditemukan. Coba refresh halaman.");
+      return;
+    }
+
+    const confirmDelete = window.confirm(
+      `Hapus kategori "${category}"?`
+    );
+
+    if (!confirmDelete) return;
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/kategori/${row.id_kategori}`,
+        {
+          method: "DELETE",
+          headers: authHeaders(),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Gagal menghapus kategori.");
+      }
+
+      setCategories((previous) =>
+        previous.filter((item) => item !== category)
+      );
+
+      setCategoryRows((previous) =>
+        previous.filter((item) => item.id_kategori !== row.id_kategori)
+      );
+
+      if (selectedCategory === category) {
+        setSelectedCategory("Semua Kategori");
+      }
+      if (reportCategory === category) {
+        setReportCategory("Semua Kategori");
+      }
+
+      alert("Kategori berhasil dihapus.");
+    } catch (err) {
+      console.error("Gagal menghapus kategori:", err);
+      alert(err.message);
+    }
+  };
+
   // ==========================================
   // PENGATURAN KOLOM UNTUK EXPORT
   // ==========================================
@@ -743,18 +976,8 @@ function App() {
       return relayUfrColumns;
     }
 
-    // Kategori umum lainnya
-    return [
-      { key: "no", label: "No" },
-      { key: "category", label: "Kategori" },
-      { key: "gi", label: "Gardu Induk" },
-      { key: "equipment", label: "Fungsi Peralatan" },
-      { key: "brand", label: "Brand" },
-      { key: "type", label: "Type" },
-      { key: "serial", label: "Serial Number" },
-      { key: "status", label: "Status" },
-      { key: "keterangan_kondisi", label: "Keterangan Kondisi" },
-    ];
+    // Kategori buatan admin memakai kolom lengkap seperti Relay UFR
+    return relayUfrColumns;
   };
 
   const getExportValue = (item, key, index) => {
@@ -989,7 +1212,7 @@ function App() {
           ? items[0].category
           : "";
 
-    const showRelay = !showMastertrip && isRelay(relayCategory);
+    const showRelay = !showMastertrip && relayCategory !== "";
 
     const relayColumns = isRelayOLS(relayCategory)
       ? relayOLSColumns
@@ -1495,6 +1718,30 @@ function App() {
             <p>Daftar kategori yang digunakan dalam sistem.</p>
           </div>
         </div>
+                <form
+          onSubmit={addCategory}
+          style={{
+            display: "flex",
+            gap: "10px",
+            marginBottom: "16px",
+          }}
+        >
+          <input
+            type="text"
+            value={newCategory}
+            onChange={(event) => setNewCategory(event.target.value)}
+            placeholder="Nama kategori baru, contoh: Relay Bay"
+            style={{ flex: 1 }}
+          />
+
+          <button
+            type="submit"
+            className="button primary"
+            disabled={categoryLoading}
+          >
+            {categoryLoading ? "Menyimpan..." : "+ Tambah Kategori"}
+          </button>
+        </form>
 
         {categories.map((category, index) => (
           <div className="history-item" key={category}>
@@ -1510,15 +1757,35 @@ function App() {
               </p>
             </div>
 
-            <button
-              className="button secondary"
-              onClick={() => {
-                setSelectedCategory(category);
-                setActive("Inventory");
-              }}
-            >
-              Lihat Data
-            </button>
+                        <div className="inventory-actions">
+              <button
+                className="button secondary"
+                onClick={() => {
+                  setSelectedCategory(category);
+                  setActive("Inventory");
+                }}
+              >
+                Lihat Data
+              </button>
+
+              {!defaultCategories.includes(category) && (
+                <>
+                  <button
+                    className="button secondary"
+                    onClick={() => editCategory(category)}
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    className="button danger"
+                    onClick={() => deleteCategory(category)}
+                  >
+                    Hapus
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         ))}
       </section>
