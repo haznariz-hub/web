@@ -861,10 +861,11 @@ app.delete(
 
 app.get("/api/riwayat", verifyToken, async (req, res) => {
   try {
-    const result = await pool.query(`
-      SELECT id, aksi, nama_user, role, category, gi, equipment, serial, waktu
+      const result = await pool.query(`
+      SELECT id, aksi, nama_user, role, category, gi, equipment, serial,
+      to_char(waktu, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS waktu
       FROM public.riwayat
-      ORDER BY waktu DESC, id DESC
+      ORDER BY riwayat.waktu DESC, id DESC
       LIMIT 500
     `);
 
