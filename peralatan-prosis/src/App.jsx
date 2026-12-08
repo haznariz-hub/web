@@ -168,7 +168,7 @@ const menuIcons = {
 // ==========================================
 
 // Alamat API backend
-const API_URL = "http://localhost:5000/api/equipment";
+const API_URL = "http://localhost:5001/api/equipment";
 
 // Header untuk request yang butuh login
 const authHeaders = () => ({
@@ -319,7 +319,7 @@ function App() {
       setLoginError("");
 
       const response = await fetch(
-        "http://localhost:5000/api/login",
+        "http://localhost:5001/api/login",
         {
           method: "POST",
           headers: {
@@ -395,7 +395,7 @@ function App() {
 
   const fetchHistory = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/riwayat", {
+      const response = await fetch("http://localhost:5001/api/riwayat", {
         headers: authHeaders(),
       });
       const result = await response.json();
@@ -505,7 +505,7 @@ function App() {
 
     const fetchStatus = async () => {
       try {
-        const response = await fetch("http://localhost:5000/api/status");
+        const response = await fetch("http://localhost:5001/api/status");
 
         if (!response.ok) {
           throw new Error("Gagal mengambil daftar status.");
@@ -535,7 +535,7 @@ function App() {
 
     const fetchCategories = async () => {
       try {
-        const response = await fetch("http://localhost:5000/api/kategori");
+        const response = await fetch("http://localhost:5001/api/kategori");
 
         if (!response.ok) {
           throw new Error("Gagal mengambil daftar kategori.");
@@ -957,7 +957,7 @@ function App() {
     try {
       setCategoryLoading(true);
 
-      const response = await fetch("http://localhost:5000/api/kategori", {
+      const response = await fetch("http://localhost:5001/api/kategori", {
         method: "POST",
         headers: authHeaders(),
         body: JSON.stringify({ nama_kategori: nama }),
@@ -1025,7 +1025,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/kategori/${row.id_kategori}`,
+        `http://localhost:5001/api/kategori/${row.id_kategori}`,
         {
           method: "PUT",
           headers: authHeaders(),
@@ -1085,7 +1085,7 @@ function App() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/kategori/${row.id_kategori}`,
+        `http://localhost:5001/api/kategori/${row.id_kategori}`,
         {
           method: "DELETE",
           headers: authHeaders(),
@@ -2239,7 +2239,7 @@ function App() {
 
                   try {
                     const response = await fetch(
-                      "http://localhost:5000/api/riwayat",
+                      "http://localhost:5001/api/riwayat",
                       { method: "DELETE", headers: authHeaders() }
                     );
                     if (!response.ok) throw new Error("Server menolak.");

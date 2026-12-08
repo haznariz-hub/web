@@ -10,7 +10,7 @@ const app = express();
 
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: "http://localhost:5174",
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   })
@@ -1153,7 +1153,6 @@ const bersihkanRiwayatLama = async () => {
 bersihkanRiwayatLama();
 setInterval(bersihkanRiwayatLama, 24 * 60 * 60 * 1000);
 
-app.listen(5000, () => {
-  console.log("Backend berjalan di http://localhost:5000");
+app.listen(5001, () => {
+  console.log("Backend berjalan di http://localhost:5001");
 });
-
