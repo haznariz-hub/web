@@ -996,6 +996,201 @@ textarea::placeholder {
   color: var(--emerald);
 }
 
+/* ==========================================
+   HISTORY BARU (badge, grup per hari, perubahan)
+========================================== */
+
+.history-clear {
+  padding: 8px 14px;
+  border: 1px solid #F3D1D7;
+  border-radius: 9px;
+  background: transparent;
+  color: #B94155;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.history-clear:hover {
+  background: #FCEBED;
+}
+
+.history-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.history-toolbar input {
+  flex: 1 1 260px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #D2E7DE;
+  border-radius: 10px;
+  background: #F8FCFA;
+  font-size: 13px;
+  color: #315B50;
+}
+
+.history-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.history-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid #D2E7DE;
+  border-radius: 20px;
+  background: #FFFFFF;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.history-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.history-dot.add    { background: #1F9D63; }
+.history-dot.edit   { background: #D99A0B; }
+.history-dot.delete { background: #D63A5A; }
+
+.history-chip.active .history-dot {
+  box-shadow: 0 0 0 2px #FFFFFF;
+}
+
+.history-chip.active {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #FFFFFF;
+}
+
+.history-day {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 18px 0 8px;
+}
+
+.history-day h3 {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--heading);
+}
+
+.history-day span {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.history-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 16px;
+  padding: 16px 0;
+  border-top: 1px solid #E3EFEA;
+}
+
+.history-badge {
+  width: 76px;
+  padding: 5px 0;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.history-badge.add    { background: #DFF5E8; color: #0B5A34; }
+.history-badge.edit   { background: #FFF3D1; color: #6B4300; }
+.history-badge.delete { background: #FDE4E8; color: #A3213F; }
+
+.history-body {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.history-body > strong {
+  font-size: 15px;
+  color: #29483D;
+}
+
+.history-meta {
+  font-size: 13px;
+  color: #526D62;
+}
+
+.history-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.history-change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #F1F8F6;
+  font-size: 13px;
+}
+
+.history-field {
+  font-weight: 600;
+  color: #526D62;
+}
+
+.history-from {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #FDE9ED;
+  color: #A3213F;
+  text-decoration: line-through;
+}
+
+.history-to {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #DEF3E8;
+  color: #0B5A34;
+  font-weight: 700;
+}
+
+.history-side {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: right;
+}
+
+.history-side strong {
+  font-size: 13px;
+  color: #29483D;
+}
+
+.history-side span {
+  font-size: 12px;
+  color: #526D62;
+}
+
 .settings-item {
   padding: 17px 3px;
   border-bottom: 1px solid #D5E3DA;

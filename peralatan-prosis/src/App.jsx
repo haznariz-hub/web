@@ -132,6 +132,7 @@ const rolePermissions = {
     edit: true,
     delete: true,
     clearHistory: true,
+    manageCategory: true,
     menus: ["Dashboard", "Inventory", "Master Data", "Update Asset", "Report View", "History", "Settings"],
   },
   petugas: {
@@ -139,6 +140,7 @@ const rolePermissions = {
     edit: true,
     delete: false,
     clearHistory: false,
+    manageCategory: false,
     menus: ["Dashboard", "Inventory", "Master Data", "Update Asset", "Report View", "History"],
   },
   asmen: {
@@ -146,6 +148,7 @@ const rolePermissions = {
     edit: false,
     delete: false,
     clearHistory: false,
+    manageCategory: false,
     menus: ["Dashboard", "Inventory", "Master Data", "Report View", "History"],
   },
 };
@@ -221,6 +224,60 @@ const formatDate = (date) => {
     year: "numeric",
   });
 };
+
+const historyActions = {
+  "Tambah Data": { label: "Ditambah", tone: "add" },
+  "Edit Data": { label: "Diedit", tone: "edit" },
+  "Hapus Data": { label: "Dihapus", tone: "delete" },
+};
+
+const fieldLabels = Object.fromEntries(
+  [...mastertripColumns, ...relayUfrColumns, ...relayOLSColumns].map(
+    (column) => [column.key, column.label]
+  )
+);
+
+const TZ = "Asia/Jakarta";
+
+// yyyy-mm-dd, dipakai untuk mengelompokkan per hari
+const dayKey = (value) =>
+  new Date(value).toLocaleDateString("sv-SE", { timeZone: TZ });
+
+const formatDayLabel = (value) => {
+  const full = new Date(value).toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: TZ,
+  });
+
+  if (dayKey(value) === dayKey(new Date())) {
+    return { title: "Hari ini", sub: full };
+  }
+  if (dayKey(value) === dayKey(Date.now() - 86400000)) {
+    return { title: "Kemarin", sub: full };
+  }
+  return { title: full, sub: "" };
+};
+
+const formatTime = (value) =>
+  new Date(value).toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: TZ,
+  });
+
+const parseChanges = (value) => {
+  if (!value) return [];
+  if (Array.isArray(value)) return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return [];
+  }
+};
+
 
 // ==========================================
 // KOMPONEN UTAMA
@@ -333,6 +390,8 @@ function App() {
   const [categoryLoading, setCategoryLoading] = useState(false);
 
   const [history, setHistory] = useState([]);
+  const [historyFilter, setHistoryFilter] = useState("Semua");
+  const [historySearch, setHistorySearch] = useState("");
 
   const fetchHistory = async () => {
     try {
@@ -346,23 +405,24 @@ function App() {
       }
 
       setHistory(
-        result.data.map((row) => ({
-          id: row.id,
-          action: row.aksi,
-          user: row.nama_user,
-          role:
-            row.role === "admin"
-              ? "Admin"
-              : row.role === "petugas"
-                ? "Petugas"
-                : "Asisten Manager",
-          category: row.category,
-          gi: row.gi,
-          equipment: row.equipment,
-          serial: row.serial,
-          date: new Date(row.waktu).toLocaleString("id-ID"),
-        }))
-      );
+      result.data.map((row) => ({
+        id: row.id,
+        action: row.aksi,
+        user: row.nama_user,
+        role:
+          row.role === "admin"
+            ? "Admin"
+            : row.role === "petugas"
+              ? "Petugas"
+              : "Asisten Manager",
+        category: row.category,
+        gi: row.gi,
+        equipment: row.equipment,
+        serial: row.serial,
+        time: row.waktu,
+        changes: parseChanges(row.perubahan),
+      }))
+    );
     } catch (err) {
       console.error("Kesalahan mengambil riwayat:", err);
     }
@@ -1841,7 +1901,8 @@ function App() {
             <p>Daftar kategori yang digunakan dalam sistem.</p>
           </div>
         </div>
-                <form
+                {can.manageCategory && (
+        <form
           onSubmit={addCategory}
           style={{
             display: "flex",
@@ -1865,6 +1926,7 @@ function App() {
             {categoryLoading ? "Menyimpan..." : "+ Tambah Kategori"}
           </button>
         </form>
+      )}
 
         {categories.map((category, index) => (
           <div className="history-item" key={category}>
@@ -1891,7 +1953,7 @@ function App() {
                 Lihat Data
               </button>
 
-              {!defaultCategories.includes(category) && (
+              {can.manageCategory && !defaultCategories.includes(category) && (
                 <>
                   <button
                     className="button secondary"
@@ -2105,77 +2167,193 @@ function App() {
   // HALAMAN HISTORY
   // ==========================================
 
-  const renderHistory = () => (
-    <>
-      <div className="page-heading">
-        <div>
-          <h1>History</h1>
-          <p>Riwayat aktivitas perubahan data peralatan.</p>
-        </div>
-      </div>
+    const renderHistory = () => {
+    const keyword = historySearch.toLowerCase().trim();
 
-      <section className="history-panel">
-        <div className="panel-heading">
+    const filtered = history.filter((item) => {
+      const tone = historyActions[item.action]?.tone;
+      const matchAction = historyFilter === "Semua" || tone === historyFilter;
+      const matchSearch = [item.equipment, item.gi, item.serial, item.category]
+        .join(" ")
+        .toLowerCase()
+        .includes(keyword);
+      return matchAction && matchSearch;
+    });
+
+    const groups = [];
+    filtered.forEach((item) => {
+      const key = dayKey(item.time);
+      let group = groups[groups.length - 1];
+      if (!group || group.key !== key) {
+        group = { key, label: formatDayLabel(item.time), items: [] };
+        groups.push(group);
+      }
+      group.items.push(item);
+    });
+
+    // status_id ditampilkan sebagai nama status (IS/PP/OOS)
+    const displayValue = (field, value) => {
+      if (value === null || value === undefined || value === "") return "-";
+      if (field === "status_id") {
+        const found = statusOptions.find(
+          (s) => String(s.id_status) === String(value)
+        );
+        return found ? found.nama_status : value;
+      }
+      return value;
+    };
+
+    const filterOptions = [
+      ["Semua", "Semua"],
+      ["add", "Ditambah"],
+      ["edit", "Diedit"],
+      ["delete", "Dihapus"],
+    ];
+
+    return (
+      <>
+        <div className="page-heading">
           <div>
-            <h2>Riwayat Aktivitas</h2>
-            <p>Daftar penambahan, perubahan, dan penghapusan data.</p>
+            <h1>History</h1>
+            <p>Riwayat aktivitas perubahan data peralatan.</p>
           </div>
-
-          {can.clearHistory && (
-            <button
-              className="button danger"
-              onClick={async () => {
-                if (!window.confirm("Hapus seluruh riwayat aktivitas?")) return;
-
-                try {
-                  const response = await fetch(
-                    "http://localhost:5000/api/riwayat",
-                    { method: "DELETE", headers: authHeaders() }
-                  );
-                  if (!response.ok) throw new Error("Server menolak.");
-                  setHistory([]);
-                } catch (err) {
-                  alert("Gagal menghapus riwayat: " + err.message);
-                }
-              }}
-            >
-              Hapus Riwayat
-            </button>
-          )}
         </div>
 
-        {history.length > 0 ? (
-          history.map((item) => (
-            <div className="history-item" key={item.id}>
-              <div>
-                               <strong>
-                  {item.action === "Tambah Data"
-                    ? "Ditambahkan"
-                    : item.action === "Edit Data"
-                      ? "Diedit"
-                      : item.action === "Hapus Data"
-                        ? "Dihapus"
-                        : item.action}
-                  {" oleh "}
-                  {item.role.toLowerCase()} {item.user}
-                </strong>
-                <p>
-                  {item.category} - {item.gi} - {item.serial}
-                </p>
-                <small>{item.date}</small>
-              </div>
-
-              <span>{item.equipment}</span>
+        <section className="history-panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Riwayat Aktivitas</h2>
+              <p>Daftar penambahan, perubahan, dan penghapusan data.</p>
             </div>
-          ))
-        ) : (
-          <div className="empty-state">
-            Belum terdapat riwayat aktivitas.
+
+            {can.clearHistory && (
+              <button
+                className="history-clear"
+                onClick={async () => {
+                  if (
+                    !window.confirm(
+                      "Hapus seluruh riwayat aktivitas? Tindakan ini tidak bisa dibatalkan."
+                    )
+                  )
+                    return;
+
+                  try {
+                    const response = await fetch(
+                      "http://localhost:5000/api/riwayat",
+                      { method: "DELETE", headers: authHeaders() }
+                    );
+                    if (!response.ok) throw new Error("Server menolak.");
+                    setHistory([]);
+                  } catch (err) {
+                    alert("Gagal menghapus riwayat: " + err.message);
+                  }
+                }}
+              >
+                Hapus Riwayat
+              </button>
+            )}
           </div>
-        )}
-      </section>
-    </>
-  );
+
+          <div className="history-toolbar">
+            <input
+              type="search"
+              aria-label="Cari riwayat"
+              placeholder="Cari fungsi, GI, atau nomor seri..."
+              value={historySearch}
+              onChange={(event) => setHistorySearch(event.target.value)}
+            />
+
+            <div className="history-chips">
+              {filterOptions.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`history-chip ${
+                  historyFilter === value ? "active" : ""
+                }`}
+                onClick={() => setHistoryFilter(value)}
+              >
+                {value !== "Semua" && <span className={`history-dot ${value}`} />}
+                {label}
+              </button>
+            ))}
+            </div>
+          </div>
+
+          {groups.length > 0 ? (
+            groups.map((group) => (
+              <div key={group.key}>
+                <div className="history-day">
+                  <h3>{group.label.title}</h3>
+                  {group.label.sub && <span>{group.label.sub}</span>}
+                </div>
+
+                {group.items.map((item) => {
+                  const meta = historyActions[item.action] || {
+                    label: item.action,
+                    tone: "edit",
+                  };
+                  const sameName =
+                    String(item.user).toLowerCase() ===
+                    String(item.role).toLowerCase();
+
+                  return (
+                    <div className="history-entry" key={item.id}>
+                      <span className={`history-badge ${meta.tone}`}>
+                        {meta.label}
+                      </span>
+
+                      <div className="history-body">
+                        <strong>{item.equipment || item.serial || "-"}</strong>
+                        <span className="history-meta">
+                          {item.category} · {item.gi} · No Seri {item.serial}
+                        </span>
+
+                        {item.changes.length > 0 && (
+                          <div className="history-changes">
+                            {item.changes.map((change) => (
+                              <div className="history-change" key={change.field}>
+                                <span className="history-field">
+                                  {fieldLabels[change.field] ||
+                                    (change.field === "status_id"
+                                      ? "Status"
+                                      : change.field)}
+                                </span>
+                                <span className="history-from">
+                                  {displayValue(change.field, change.from)}
+                                </span>
+                                <span aria-hidden="true">→</span>
+                                <span className="history-to">
+                                  {displayValue(change.field, change.to)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="history-side">
+                        <strong>{formatTime(item.time)}</strong>
+                        <span>
+                          {sameName ? item.role : `${item.user} · ${item.role}`}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))
+          ) : (
+            <div className="empty-state">
+              {history.length === 0
+                ? "Belum terdapat riwayat aktivitas."
+                : "Tidak ada riwayat yang cocok dengan filter."}
+            </div>
+          )}
+        </section>
+      </>
+    );
+  };
 
   // ==========================================
   // HALAMAN SETTINGS

@@ -5,7 +5,7 @@ const cors = require("cors");
 const pool = require("./db");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-
+console.log(">>> server.js versi baru terbaca <<<");
 const app = express();
 
 app.use(
@@ -1132,6 +1132,26 @@ app.put(
     });
   }
 });
+
+// ======================================
+// BERSIHKAN RIWAYAT LEBIH DARI 30 HARI
+// ======================================
+
+const bersihkanRiwayatLama = async () => {
+  console.log("Menjalankan pembersihan riwayat...");
+  try {
+    const result = await pool.query(
+      "DELETE FROM public.riwayat WHERE waktu < NOW() - INTERVAL '30 days'"
+    );
+
+    console.log(`Pembersihan riwayat: ${result.rowCount} baris dihapus`);
+  } catch (error) {
+    console.error("Gagal membersihkan riwayat lama:", error);
+  }
+};
+
+bersihkanRiwayatLama();
+setInterval(bersihkanRiwayatLama, 24 * 60 * 60 * 1000);
 
 app.listen(5000, () => {
   console.log("Backend berjalan di http://localhost:5000");
