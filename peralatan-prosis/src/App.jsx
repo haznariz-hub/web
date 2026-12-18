@@ -192,6 +192,22 @@ const StatusBadge = ({ value }) =>
   ) : (
     "-"
   );
+// Ikon garis sederhana untuk halaman login
+const LgIcon = ({ children, size = 18 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {children}
+  </svg>
+);
 
 const emptyForm = {
   category: defaultCategories[0],
@@ -2572,65 +2588,124 @@ function App() {
   // TAMPILAN LOGIN JIKA BELUM MASUK
   // ==========================================
 
-  if (!admin) {
+   if (!admin) {
     return (
-      <div className="login-page">
-        <div className="login-container">
-          {/* BAGIAN KIRI: BRANDING PROSIS */}
-          <div className="login-branding">
-            <div className="login-brand-content">
-              <div className="login-brand-logo">P</div>
+      <div className="lg-page">
+        <div className="lg-aurora lg-aurora-1" />
+        <div className="lg-aurora lg-aurora-2" />
+        <div className="lg-aurora lg-aurora-3" />
+        <div className="lg-grid" />
 
-              <h1>PROSIS</h1>
-              <h2>Asset Management System</h2>
-
-              <p className="login-brand-description">
-                Sistem pengelolaan dan pemantauan inventaris
-                peralatan proteksi sistem tenaga listrik.
-              </p>
-
-              <div className="login-illustration">
-                <div className="illustration-circle circle-one"></div>
-                <div className="illustration-circle circle-two"></div>
-
-                <div className="illustration-card">
-                  <div className="illustration-icon">⚡</div>
-                  <strong>Protection System</strong>
-                  <span>Equipment Monitoring</span>
-
-                  <div className="illustration-status">
-                    <span></span>
-                    System Management
-                  </div>
-                </div>
-              </div>
-
-              <div className="login-brand-footer">
-                <span>●</span>
-                Integrated Protection Equipment Management
+        <div className="lg-shell">
+          {/* ===== KIRI: BRANDING ===== */}
+          <section className="lg-hero">
+            <div className="lg-brand">
+              <div className="lg-logo">P</div>
+              <div>
+                <strong>PROSIS</strong>
+                <span>Asset Management System</span>
               </div>
             </div>
-          </div>
 
-          {/* BAGIAN KANAN: FORM LOGIN */}
-          <div className="login-form-section">
-            <div className="login-form-card">
-              <div className="login-welcome">
-                <div className="login-welcome-icon">
-                  <span>♙</span>
-                </div>
+            <div className="lg-hero-body">
+              <span className="lg-badge">
+                <i />
+                Sistem Proteksi Tenaga Listrik
+              </span>
 
-                <h2>Welcome Back!</h2>
-                <p>Silakan masuk ke akun administrator Anda.</p>
+              <h1>
+                Kelola peralatan proteksi <em>lebih terpantau</em>.
+              </h1>
+
+              <p>
+                Pantau status, riwayat perubahan, dan laporan seluruh
+                peralatan proteksi di setiap gardu induk dalam satu tempat.
+              </p>
+            </div>
+
+            <svg
+              className="lg-network"
+              viewBox="0 0 520 220"
+              aria-hidden="true"
+            >
+              {[
+                "M40 150 L130 70",
+                "M130 70 L230 120",
+                "M230 120 L320 50",
+                "M320 50 L410 110",
+                "M410 110 L490 60",
+                "M230 120 L340 170",
+                "M340 170 L410 110",
+                "M40 150 L200 190",
+                "M200 190 L230 120",
+              ].map((d, i) => (
+                <path
+                  key={d}
+                  className="lg-line"
+                  d={d}
+                  style={{ animationDelay: `${i * 0.3}s` }}
+                />
+              ))}
+
+              {[
+                [40, 150],
+                [130, 70],
+                [230, 120],
+                [320, 50],
+                [410, 110],
+                [490, 60],
+                [200, 190],
+                [340, 170],
+              ].map(([x, y], i) => (
+                <g key={`${x}-${y}`}>
+                  <circle
+                    className="lg-ring"
+                    cx={x}
+                    cy={y}
+                    r="6"
+                    style={{ animationDelay: `${i * 0.45}s` }}
+                  />
+                  <circle className="lg-node" cx={x} cy={y} r="4.5" />
+                </g>
+              ))}
+            </svg>
+
+            <div className="lg-chips">
+              <div className="lg-chip">
+                <b>IS · PP · OOS</b>
+                <span>Status peralatan</span>
+              </div>
+              <div className="lg-chip">
+                <b>Riwayat</b>
+                <span>Setiap perubahan tercatat</span>
+              </div>
+              <div className="lg-chip">
+                <b>Excel dan PDF</b>
+                <span>Laporan siap unduh</span>
+              </div>
+            </div>
+          </section>
+
+          {/* ===== KANAN: FORM LOGIN ===== */}
+          <section className="lg-panel">
+            <div className="lg-card">
+              <div className="lg-card-head">
+                <span className="lg-eyebrow">SELAMAT DATANG</span>
+                <h2>Masuk ke akun Anda</h2>
+                <p>
+                  Gunakan username dan password yang terdaftar untuk
+                  melanjutkan.
+                </p>
               </div>
 
               <form onSubmit={handleLogin}>
-                <div className="login-input-group">
+                <div className="lg-field">
                   <label htmlFor="login-username">Username</label>
-
-                  <div className="login-input-wrapper">
-                    <span className="login-input-icon">♙</span>
-
+                  <div className="lg-input">
+                    <LgIcon>
+                      <circle cx="12" cy="8" r="4" />
+                      <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
+                    </LgIcon>
                     <input
                       id="login-username"
                       type="text"
@@ -2645,12 +2720,13 @@ function App() {
                   </div>
                 </div>
 
-                <div className="login-input-group">
+                <div className="lg-field">
                   <label htmlFor="login-password">Password</label>
-
-                  <div className="login-input-wrapper">
-                    <span className="login-input-icon">▣</span>
-
+                  <div className="lg-input">
+                    <LgIcon>
+                      <rect x="4" y="11" width="16" height="10" rx="2.5" />
+                      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                    </LgIcon>
                     <input
                       id="login-password"
                       type={showPassword ? "text" : "password"}
@@ -2662,52 +2738,71 @@ function App() {
                       autoComplete="current-password"
                       required
                     />
-
                     <button
                       type="button"
-                      className="login-toggle-password"
+                      className="lg-eye"
                       onClick={() =>
                         setShowPassword((previous) => !previous)
                       }
+                      aria-label={
+                        showPassword
+                          ? "Sembunyikan password"
+                          : "Lihat password"
+                      }
                     >
-                      {showPassword ? "Sembunyikan" : "Lihat"}
+                      <LgIcon>
+                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+                        <circle cx="12" cy="12" r="3" />
+                        {showPassword && <path d="M3 3l18 18" />}
+                      </LgIcon>
                     </button>
                   </div>
                 </div>
 
                 {loginError && (
-                  <div className="login-error">
-                    <span>!</span>
+                  <div className="lg-error" role="alert">
+                    <LgIcon>
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M12 8v5M12 16.5v.01" />
+                    </LgIcon>
                     {loginError}
                   </div>
                 )}
 
                 <button
                   type="submit"
-                  className="login-submit"
+                  className="lg-submit"
                   disabled={loginLoading}
                 >
                   {loginLoading ? (
-                    "Memproses..."
+                    <>
+                      <span className="lg-spinner" />
+                      Memproses...
+                    </>
                   ) : (
                     <>
                       Masuk ke Dashboard
-                      <span>→</span>
+                      <LgIcon>
+                        <path d="M5 12h14M13 6l6 6-6 6" />
+                      </LgIcon>
                     </>
                   )}
                 </button>
               </form>
 
-              <div className="login-security">
-                <span>♙</span>
-                Akses khusus administrator
+              <div className="lg-secure">
+                <LgIcon size={15}>
+                  <rect x="4" y="11" width="16" height="10" rx="2.5" />
+                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                </LgIcon>
+                Akses khusus pengguna terdaftar
               </div>
 
-              <div className="login-copyright">
+              <div className="lg-copy">
                 © 2026 PROSIS Asset Management System
               </div>
             </div>
-          </div>
+          </section>
         </div>
       </div>
     );

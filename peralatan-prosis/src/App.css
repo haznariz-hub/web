@@ -2501,3 +2501,795 @@ textarea::placeholder {
     max-width: none;
   }
 }
+/* =====================================================
+   LOGIN - TAMPILAN LEBIH ELEGAN
+===================================================== */
+
+/* ----- Latar halaman: gumpalan cahaya yang bergerak pelan ----- */
+.login-page {
+  position: relative;
+  overflow: hidden;
+}
+
+.login-page::before,
+.login-page::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.login-page::before {
+  width: 420px;
+  height: 420px;
+  top: -120px;
+  left: -100px;
+  background: #7CE8D0;
+  animation: login-float 12s ease-in-out infinite;
+}
+
+.login-page::after {
+  width: 480px;
+  height: 480px;
+  bottom: -160px;
+  right: -120px;
+  background: #2FB59E;
+  animation: login-float 15s ease-in-out infinite reverse;
+}
+
+@keyframes login-float {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(40px, -30px); }
+}
+
+/* ----- Kartu utama muncul halus ----- */
+.login-container {
+  position: relative;
+  z-index: 1;
+  border-radius: 28px;
+  box-shadow:
+    0 30px 80px rgba(4, 60, 50, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.35);
+  animation: login-rise 0.7s ease backwards;
+}
+
+@keyframes login-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ----- Panel kiri: gradasi berlapis + pola titik ----- */
+.login-branding {
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    radial-gradient(circle at 20% 15%, rgba(120, 235, 210, 0.28), transparent 45%),
+    radial-gradient(circle at 85% 90%, rgba(0, 0, 0, 0.22), transparent 50%),
+    linear-gradient(150deg, #064E43, #087F70 58%, #12A592);
+}
+
+.login-brand-logo {
+  box-shadow:
+    0 0 0 6px rgba(255, 255, 255, 0.12),
+    0 12px 30px rgba(0, 0, 0, 0.25);
+}
+
+.login-branding h1 {
+  letter-spacing: 7px;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+}
+
+.login-branding h2 {
+  color: #BDF2E3;
+  letter-spacing: 0.5px;
+}
+
+.login-brand-description {
+  color: rgba(245, 255, 251, 0.85);
+}
+
+/* Kartu "Protection System" melayang pelan */
+.illustration-card {
+  border-color: rgba(255, 255, 255, 0.5);
+  animation: login-bob 5s ease-in-out infinite;
+}
+
+@keyframes login-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.illustration-icon {
+  filter: drop-shadow(0 0 14px rgba(255, 200, 60, 0.7));
+}
+
+.circle-one,
+.circle-two {
+  animation: login-pulse 4s ease-in-out infinite;
+}
+
+.circle-two {
+  animation-delay: 1.5s;
+}
+
+@keyframes login-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.7; }
+  50% { transform: scale(1.07); opacity: 1; }
+}
+
+/* ----- Panel kanan ----- */
+.login-form-section {
+  background: linear-gradient(180deg, #FFFFFF, #F5FBF8);
+}
+
+.login-welcome-icon {
+  border: 1px solid #CBEBDD;
+  background: linear-gradient(135deg, #D5F3E8, #EAFAF4);
+  box-shadow: 0 10px 24px rgba(19, 168, 143, 0.2);
+}
+
+/* Judul bergradasi */
+.login-welcome h2 {
+  font-weight: 800;
+  background: linear-gradient(110deg, #075E50, #13A88F);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Kolom input lebih lega, menyala saat diklik */
+.login-input-wrapper {
+  height: 52px;
+  min-height: 52px;
+  border: 1.5px solid #D3E9E0;
+  border-radius: 12px;
+  background: #F4FAF7;
+}
+
+.login-input-wrapper:hover {
+  border-color: #A9D9C9;
+}
+
+.login-input-wrapper:focus-within {
+  border-color: var(--teal);
+  background: #FFFFFF;
+  box-shadow: 0 0 0 4px rgba(19, 168, 143, 0.15);
+}
+
+.login-input-icon {
+  transition: 0.25s ease;
+}
+
+.login-input-wrapper:focus-within .login-input-icon {
+  background: var(--brand-gradient);
+  color: #FFFFFF;
+}
+
+/* Tombol masuk: kilau lewat saat disorot */
+.login-submit {
+  position: relative;
+  overflow: hidden;
+  height: 54px;
+  border-radius: 12px;
+  letter-spacing: 0.3px;
+}
+
+.login-submit::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    rgba(255, 255, 255, 0.35),
+    transparent
+  );
+  transform: skewX(-20deg);
+  transition: left 0.6s ease;
+}
+
+.login-submit:hover:not(:disabled)::after {
+  left: 140%;
+}
+
+.login-submit span {
+  transition: transform 0.25s ease;
+}
+
+.login-submit:hover:not(:disabled) span {
+  transform: translateX(5px);
+}
+
+/* "Akses khusus administrator" jadi label kecil */
+.login-security {
+  width: fit-content;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 8px 14px;
+  border-radius: 20px;
+  background: #EDF7F2;
+}
+
+/* ----- Isi form muncul berurutan ----- */
+.login-welcome,
+.login-input-group,
+.login-submit,
+.login-security {
+  animation: login-fade 0.6s ease backwards;
+}
+
+.login-welcome { animation-delay: 0.15s; }
+.login-input-group:nth-child(1) { animation-delay: 0.25s; }
+.login-input-group:nth-child(2) { animation-delay: 0.35s; }
+.login-submit { animation-delay: 0.45s; }
+.login-security { animation-delay: 0.55s; }
+
+@keyframes login-fade {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Hormati pengguna yang mematikan animasi di perangkatnya */
+@media (prefers-reduced-motion: reduce) {
+  .login-page::before,
+  .login-page::after,
+  .login-container,
+  .illustration-card,
+  .circle-one,
+  .circle-two,
+  .login-welcome,
+  .login-input-group,
+  .login-submit,
+  .login-security {
+    animation: none;
+  }
+}
+/* =====================================================
+   LOGIN BARU - MODERN (prefix lg-)
+===================================================== */
+
+.lg-page {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  overflow: hidden;
+  background: #04352E;
+}
+
+/* Cahaya aurora */
+.lg-aurora {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  pointer-events: none;
+}
+
+.lg-aurora-1 {
+  width: 620px;
+  height: 620px;
+  top: -220px;
+  left: -160px;
+  background: rgba(19, 168, 143, 0.55);
+  animation: lg-drift 16s ease-in-out infinite;
+}
+
+.lg-aurora-2 {
+  width: 520px;
+  height: 520px;
+  bottom: -200px;
+  left: 30%;
+  background: rgba(66, 199, 176, 0.28);
+  animation: lg-drift 20s ease-in-out infinite reverse;
+}
+
+.lg-aurora-3 {
+  width: 560px;
+  height: 560px;
+  top: -160px;
+  right: -180px;
+  background: rgba(8, 127, 112, 0.7);
+  animation: lg-drift 18s ease-in-out infinite;
+}
+
+@keyframes lg-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(50px, -40px) scale(1.1); }
+}
+
+/* Grid tipis yang memudar di tepi */
+.lg-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+}
+
+.lg-shell {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1180px;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 56px;
+  align-items: center;
+}
+
+/* ----- Kiri ----- */
+.lg-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  color: #FFFFFF;
+  animation: lg-fade 0.8s ease backwards;
+}
+
+.lg-brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.lg-logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 23px;
+  font-weight: 800;
+  color: #075E50;
+  background: linear-gradient(135deg, #D6FFF3, #7CE8D0);
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.08), 0 10px 28px rgba(0, 0, 0, 0.3);
+}
+
+.lg-brand strong {
+  display: block;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 19px;
+  letter-spacing: 3px;
+}
+
+.lg-brand span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #A9EBDC;
+}
+
+.lg-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #CFFAF0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+}
+
+.lg-badge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ADE80;
+  box-shadow: 0 0 10px #4ADE80;
+}
+
+.lg-hero h1 {
+  margin: 18px 0 14px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: clamp(32px, 4.2vw, 54px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.5px;
+}
+
+.lg-hero h1 em {
+  font-style: normal;
+  background: linear-gradient(100deg, #7CF0D6, #C8FFF1 60%, #FFFFFF);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.lg-hero p {
+  margin: 0;
+  max-width: 470px;
+  font-size: 15.5px;
+  line-height: 1.8;
+  color: rgba(226, 252, 246, 0.78);
+}
+
+/* Jaringan gardu animasi */
+.lg-network {
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+}
+
+.lg-line {
+  fill: none;
+  stroke: rgba(150, 240, 220, 0.38);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 6;
+  animation: lg-dash 3s linear infinite;
+}
+
+@keyframes lg-dash {
+  to { stroke-dashoffset: -40; }
+}
+
+.lg-node {
+  fill: #7CF0D6;
+  filter: drop-shadow(0 0 6px rgba(124, 240, 214, 0.9));
+}
+
+.lg-ring {
+  fill: none;
+  stroke: #7CF0D6;
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lg-ring 3.2s ease-out infinite;
+}
+
+@keyframes lg-ring {
+  0% { transform: scale(1); opacity: 0.8; }
+  100% { transform: scale(3.4); opacity: 0; }
+}
+
+/* Kartu fitur kaca */
+.lg-chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  max-width: 540px;
+}
+
+.lg-chip {
+  padding: 14px 15px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  transition: 0.25s ease;
+}
+
+.lg-chip:hover {
+  transform: translateY(-4px);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.lg-chip b {
+  display: block;
+  font-size: 14px;
+  color: #FFFFFF;
+}
+
+.lg-chip span {
+  display: block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #A9EBDC;
+}
+
+/* ----- Kanan ----- */
+.lg-panel {
+  display: flex;
+  justify-content: center;
+}
+
+.lg-card {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  padding: 42px 38px 30px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 40px 90px rgba(0, 25, 20, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.4);
+  animation: lg-rise 0.8s 0.1s ease backwards;
+}
+
+.lg-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #087F70, #13A88F, #42C7B0);
+}
+
+.lg-eyebrow {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #13A88F;
+}
+
+.lg-card-head h2 {
+  margin: 10px 0 8px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 28px;
+  font-weight: 800;
+  color: #06473D;
+}
+
+.lg-card-head p {
+  margin: 0 0 30px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: #6A8A80;
+}
+
+.lg-field {
+  margin-bottom: 20px;
+}
+
+.lg-field label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #2B5A4E;
+}
+
+.lg-input {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 54px;
+  padding: 0 14px;
+  border: 1.5px solid #D5E9E1;
+  border-radius: 14px;
+  background: #F5FBF8;
+  color: #6FA597;
+  transition: 0.25s ease;
+}
+
+.lg-input:hover {
+  border-color: #A9D9C9;
+}
+
+.lg-input:focus-within {
+  border-color: #13A88F;
+  background: #FFFFFF;
+  color: #13A88F;
+  box-shadow: 0 0 0 4px rgba(19, 168, 143, 0.14);
+}
+
+.lg-input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: #23483F;
+}
+
+.lg-input input::placeholder {
+  color: #9DB8AF;
+}
+
+.lg-eye {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #6FA597;
+}
+
+.lg-eye:hover {
+  background: #E3F4EC;
+  color: #087F70;
+}
+
+.lg-error {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #FAD3D8;
+  background: #FFF1F2;
+  color: #C0334A;
+  font-size: 13px;
+  font-weight: 600;
+  animation: lg-shake 0.4s ease;
+}
+
+.lg-submit {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  border: none;
+  border-radius: 14px;
+  background: var(--brand-gradient);
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  box-shadow: 0 12px 26px rgba(8, 127, 112, 0.35);
+}
+
+.lg-submit::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-20deg);
+  transition: left 0.6s ease;
+}
+
+.lg-submit:hover:not(:disabled) {
+  background: var(--brand-gradient-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px rgba(8, 127, 112, 0.42);
+}
+
+.lg-submit:hover:not(:disabled)::after {
+  left: 140%;
+}
+
+.lg-submit svg {
+  transition: transform 0.25s ease;
+}
+
+.lg-submit:hover:not(:disabled) svg {
+  transform: translateX(5px);
+}
+
+.lg-submit:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.lg-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #FFFFFF;
+  animation: lg-spin 0.7s linear infinite;
+}
+
+.lg-secure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 24px;
+  font-size: 12px;
+  color: #6A8A80;
+}
+
+.lg-secure svg {
+  color: #13A88F;
+}
+
+.lg-copy {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid #E6F1EC;
+  text-align: center;
+  font-size: 11px;
+  color: #97B0A7;
+}
+
+/* ----- Animasi ----- */
+@keyframes lg-fade {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes lg-rise {
+  from { opacity: 0; transform: translateY(30px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes lg-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+@keyframes lg-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ----- Responsif ----- */
+@media (max-width: 960px) {
+  .lg-shell {
+    grid-template-columns: 1fr;
+    gap: 34px;
+    max-width: 520px;
+  }
+
+  .lg-hero {
+    gap: 18px;
+  }
+
+  .lg-network,
+  .lg-chips,
+  .lg-hero p {
+    display: none;
+  }
+
+  .lg-hero h1 {
+    font-size: 30px;
+  }
+}
+
+@media (max-width: 520px) {
+  .lg-page {
+    padding: 18px;
+  }
+
+  .lg-card {
+    padding: 32px 22px 24px;
+    border-radius: 22px;
+  }
+
+  .lg-card-head h2 {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-aurora,
+  .lg-hero,
+  .lg-card,
+  .lg-line,
+  .lg-ring {
+    animation: none;
+  }
+}
