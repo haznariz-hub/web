@@ -184,6 +184,14 @@ const getSavedData = (key, fallback) => {
     return fallback;
   }
 };
+const StatusBadge = ({ value }) =>
+  value ? (
+    <span className={`status-badge ${String(value).toLowerCase()}`}>
+      {value}
+    </span>
+  ) : (
+    "-"
+  );
 
 const emptyForm = {
   category: defaultCategories[0],
@@ -377,7 +385,32 @@ function App() {
   const can = rolePermissions[userRole];
   const visibleMenus = menuItems.filter((item) => can.menus.includes(item));
   const userName = admin?.display_name || admin?.username || "-";
-  const [active, setActive] = useState("Dashboard");
+  const [active, setActive] = useState(
+  () => window.history.state?.page || "Dashboard"
+  );
+
+  // Halaman awal dicatat sebagai entri pertama (tanpa menambah riwayat)
+  useEffect(() => {
+    window.history.replaceState({ page: active }, "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Setiap pindah menu, catat ke riwayat browser
+  useEffect(() => {
+    if (window.history.state?.page !== active) {
+      window.history.pushState({ page: active }, "");
+    }
+  }, [active]);
+
+  // Tombol Back/Forward browser memindahkan menu
+  useEffect(() => {
+    const onPopState = (event) => {
+      setActive(event.state?.page || "Dashboard");
+    };
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
   const [settingsTab, setSettingsTab] = useState("User");
 
   const [data, setData] = useState([]);
@@ -388,6 +421,19 @@ function App() {
   const [newCategory, setNewCategory] = useState("");
   const [categoryRows, setCategoryRows] = useState([]);
   const [categoryLoading, setCategoryLoading] = useState(false);
+  const [toasts, setToasts] = useState([]);
+
+  // Menampilkan notifikasi kecil. Pesan berisi "berhasil" -> hijau, selain itu -> merah
+  const showToast = (message) => {
+    const id = Date.now() + Math.random();
+    const type = /berhasil/i.test(message) ? "success" : "error";
+
+    setToasts((previous) => [...previous, { id, message, type }]);
+
+    setTimeout(() => {
+      setToasts((previous) => previous.filter((t) => t.id !== id));
+    }, 3500);
+  };
 
   const [history, setHistory] = useState([]);
   const [historyFilter, setHistoryFilter] = useState("Semua");
@@ -705,6 +751,10 @@ function App() {
     ...categoryCounts.map((item) => item.total),
     1
   );
+  // Peralatan yang perlu perhatian: OOS dulu, lalu PP
+  const attentionItems = equipmentData
+    .filter((item) => item.status === "OOS" || item.status === "PP")
+    .sort((a, b) => (a.status === "OOS" ? -1 : 1) - (b.status === "OOS" ? -1 : 1));
 
   // ==========================================
   // RIWAYAT AKTIVITAS
@@ -815,7 +865,7 @@ function App() {
       !String(form.serial ?? "").trim() ||
       (!isMastertripData && !String(relayIdentifier ?? "").trim())
     ) {
-      alert("Mohon lengkapi kategori, GI, dan nomor seri.");
+      showToast("Mohon lengkapi kategori, GI, dan nomor seri.");
       return;
     }
 
@@ -839,7 +889,7 @@ function App() {
     );
 
     if (duplicate) {
-      alert("Nomor seri tersebut sudah terdaftar.");
+      showToast("Nomor seri tersebut sudah terdaftar.");
       return;
     }
 
@@ -882,7 +932,7 @@ function App() {
 
       addHistory(editing ? "Edit Data" : "Tambah Data", savedItem);
 
-      alert(
+      showToast(
         editing
           ? "Data peralatan berhasil diperbarui."
           : "Data peralatan berhasil ditambahkan."
@@ -893,7 +943,7 @@ function App() {
       setForm(emptyForm);
     } catch (err) {
       console.error("Gagal menyimpan:", err);
-      alert("Gagal menyimpan data: " + err.message);
+      showToast("Gagal menyimpan data: " + err.message);
     }
   };
 
@@ -924,10 +974,10 @@ function App() {
 
       addHistory("Hapus Data", item);
 
-      alert("Data berhasil dihapus.");
+      showToast("Data berhasil dihapus.");
     } catch (err) {
       console.error("Gagal menghapus:", err);
-      alert("Gagal menghapus data: " + err.message);
+      showToast("Gagal menghapus data: " + err.message);
     }
   };
 
@@ -941,7 +991,7 @@ function App() {
     const nama = newCategory.trim();
 
     if (!nama) {
-      alert("Nama kategori wajib diisi.");
+      showToast("Nama kategori wajib diisi.");
       return;
     }
 
@@ -950,7 +1000,7 @@ function App() {
     );
 
     if (exists) {
-      alert("Kategori tersebut sudah ada.");
+      showToast("Kategori tersebut sudah ada.");
       return;
     }
 
@@ -976,10 +1026,10 @@ function App() {
 
       setCategoryRows((previous) => [...previous, result.data]);
       setNewCategory("");
-      alert("Kategori berhasil ditambahkan.");
+      showToast("Kategori berhasil ditambahkan.");
     } catch (err) {
       console.error("Gagal menambah kategori:", err);
-      alert("Gagal menambah kategori: " + err.message);
+      showToast("Gagal menambah kategori: " + err.message);
     } finally {
       setCategoryLoading(false);
     }
@@ -1000,7 +1050,7 @@ function App() {
     const row = findCategoryRow(category);
 
     if (!row) {
-      alert("Data kategori tidak ditemukan. Coba refresh halaman.");
+      showToast("Data kategori tidak ditemukan. Coba refresh halaman.");
       return;
     }
 
@@ -1019,7 +1069,7 @@ function App() {
     );
 
     if (exists) {
-      alert("Kategori tersebut sudah ada.");
+      showToast("Kategori tersebut sudah ada.");
       return;
     }
 
@@ -1062,10 +1112,10 @@ function App() {
       if (selectedCategory === category) setSelectedCategory(newName);
       if (reportCategory === category) setReportCategory(newName);
 
-      alert("Kategori berhasil diubah.");
+      showToast("Kategori berhasil diubah.");
     } catch (err) {
       console.error("Gagal mengubah kategori:", err);
-      alert("Gagal mengubah kategori: " + err.message);
+      showToast("Gagal mengubah kategori: " + err.message);
     }
   };
 
@@ -1073,7 +1123,7 @@ function App() {
     const row = findCategoryRow(category);
 
     if (!row) {
-      alert("Data kategori tidak ditemukan. Coba refresh halaman.");
+      showToast("Data kategori tidak ditemukan. Coba refresh halaman.");
       return;
     }
 
@@ -1113,10 +1163,10 @@ function App() {
         setReportCategory("Semua Kategori");
       }
 
-      alert("Kategori berhasil dihapus.");
+      showToast("Kategori berhasil dihapus.");
     } catch (err) {
       console.error("Gagal menghapus kategori:", err);
-      alert(err.message);
+      showToast(err.message);
     }
   };
 
@@ -1169,7 +1219,7 @@ function App() {
 
   const exportExcel = (exportData = visibleData) => {
     if (!exportData.length) {
-      alert("Tidak ada data untuk diekspor.");
+      showToast("Tidak ada data untuk diekspor.");
       return;
     }
 
@@ -1234,7 +1284,7 @@ function App() {
 
   const exportPDF = (exportData = visibleData) => {
     if (!exportData.length) {
-      alert("Tidak ada data untuk diekspor.");
+      showToast("Tidak ada data untuk diekspor.");
       return;
     }
 
@@ -1457,11 +1507,15 @@ function App() {
 
                         return (
                           <td key={column.key}>
-                            {value !== null &&
+                            {column.key === "status" ? (
+                            <StatusBadge value={item.status} />
+                          ) : value !== null &&
                             value !== undefined &&
-                            value !== ""
-                              ? value
-                              : "-"}
+                            value !== "" ? (
+                            value
+                          ) : (
+                            "-"
+                          )}
                           </td>
                         );
                       })
@@ -1469,7 +1523,9 @@ function App() {
                       mastertripColumns.map((column) => (
                         <td key={column.key}>
                           {column.key === "no"
-                            ? startIndex + index + 1
+                          ? startIndex + index + 1
+                          : column.key === "status"
+                            ? <StatusBadge value={item.status} />
                             : item[column.key] || "-"}
                         </td>
                       ))
@@ -1485,7 +1541,9 @@ function App() {
                         return (
                           <td key={column.key}>
                             {column.key === "no"
-                              ? startIndex + index + 1
+                            ? startIndex + index + 1
+                            : column.key === "status"
+                              ? <StatusBadge value={item.status} />
                               : value || "-"}
                           </td>
                         );
@@ -1499,7 +1557,7 @@ function App() {
                       <td>{item.brand || "-"}</td>
                       <td>{item.type || "-"}</td>
                       <td>{item.serial || "-"}</td>
-                      <td>{item.status || "-"}</td>
+                      <td><StatusBadge value={item.status} /></td>
                     </>
                     )}
 
@@ -1729,6 +1787,60 @@ function App() {
       </div>
       </div>
       </div>
+      
+      <section className="dashboard-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Perlu Perhatian</h2>
+          <p>
+            {attentionItems.length} peralatan berstatus OOS atau PP.
+          </p>
+        </div>
+      </div>
+
+      {attentionItems.length > 0 ? (
+        <div className="attention-list">
+          {attentionItems.slice(0, 8).map((item) => (
+            <div className="attention-item" key={item.id}>
+              <StatusBadge value={item.status} />
+
+              <div className="attention-info">
+                <strong>{item.equipment || item.serial || "-"}</strong>
+                <span>
+                  {item.category} · {item.gi} · No Seri {item.serial}
+                </span>
+                {item.keterangan_kondisi && (
+                  <small>{item.keterangan_kondisi}</small>
+                )}
+              </div>
+
+              {can.edit && (
+                <button
+                  className="button secondary"
+                  onClick={() => openEdit(item)}
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+          ))}
+
+          {attentionItems.length > 8 && (
+            <button
+              className="button secondary"
+              onClick={() => {
+                setSelectedStatus("OOS");
+                setActive("Inventory");
+              }}
+            >
+              Lihat semua di Inventory
+            </button>
+          )}
+        </div>
+      ) : (
+        <p className="empty-state">Semua peralatan dalam kondisi baik.</p>
+      )}
+    </section>
 
       <section className="dashboard-panel">
         <div className="panel-heading">
@@ -2245,7 +2357,7 @@ function App() {
                     if (!response.ok) throw new Error("Server menolak.");
                     setHistory([]);
                   } catch (err) {
-                    alert("Gagal menghapus riwayat: " + err.message);
+                    showToast("Gagal menghapus riwayat: " + err.message);
                   }
                 }}
               >
@@ -3013,6 +3125,16 @@ function App() {
           </div>
         </div>
       )}
+      <div className="toast-container">
+        {toasts.map((toast) => (
+          <div key={toast.id} className={`toast ${toast.type}`}>
+            <span className="toast-icon">
+              {toast.type === "success" ? "✓" : "!"}
+            </span>
+            {toast.message}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

@@ -2267,3 +2267,237 @@ textarea::placeholder {
   font-size: 12px;
   color: #6b7280;
 }
+/* Header & kolom No menempel saat scroll */
+.table-container {
+  max-height: 70vh;
+}
+
+.table-container table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.table-container table th:first-child,
+.table-container table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+
+.table-container table thead th:first-child {
+  z-index: 4;
+  background: #BFE8DF;
+}
+
+.table-container table tbody td:first-child {
+  background: #fff;
+}
+
+.table-container table tbody tr:nth-child(even) td:first-child {
+  background: #f2f7fa;
+}
+/* Panel Perlu Perhatian */
+.attention-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.attention-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid #E3EFEA;
+  border-radius: 10px;
+  background: #FFFFFF;
+}
+
+.attention-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.attention-info strong {
+  font-size: 14px;
+  color: #29483D;
+}
+
+.attention-info span {
+  font-size: 12px;
+  color: #526D62;
+}
+
+.attention-info small {
+  font-size: 12px;
+  color: #B94155;
+}
+/* Kolom tambah kategori di Master Data */
+.master-data-panel input[type="text"] {
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid #D2E7DE;
+  border-radius: 9px;
+  background: #FFFFFF;
+  color: #315B50;
+  font-size: 13px;
+  outline: none;
+  transition: 0.2s ease;
+}
+
+.master-data-panel input[type="text"]:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(19, 168, 143, 0.14);
+}
+/* ===== Ukuran menyesuaikan layar ===== */
+.page-heading h1 {
+  font-size: clamp(26px, 4.5vw, 40px);
+}
+
+.page-heading p {
+  margin-top: 8px;
+  font-size: clamp(13px, 1.8vw, 16px);
+}
+
+/* ===== Tampilan HP ===== */
+@media (max-width: 750px) {
+  /* Cegah iPhone/Android otomatis zoom saat kolom diklik */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Teks kecil dinaikkan sedikit agar terbaca */
+  .stat-card p { font-size: 12px; }
+  .stat-card span { font-size: 11px; }
+  .chart-label { font-size: 13px; }
+  .module-card small { font-size: 12px; }
+  .pagination-info { font-size: 13px; }
+
+  /* Donut status: susun ke bawah, jangan melebar */
+  .status-donut-wrap {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .status-boxes {
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* Header panel dan hasil filter tidak berdesakan */
+  .panel-heading,
+  .inventory-result {
+    flex-wrap: wrap;
+  }
+
+  .page-heading {
+    flex-wrap: wrap;
+    padding-bottom: 8px;
+  }
+
+  /* Form tambah/edit jadi 1 kolom */
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .modal {
+    padding: 18px;
+  }
+
+  .modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .modal-actions .button {
+    width: 100%;
+  }
+
+  /* Panel Perlu Perhatian */
+  .attention-item {
+    flex-wrap: wrap;
+  }
+
+  .pagination {
+    justify-content: center;
+  }
+}
+/* Toast notification */
+.toast-container {
+  position: fixed;
+  top: 90px;
+  right: 24px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 260px;
+  max-width: 380px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border-left: 5px solid #13A88F;
+  background: #FFFFFF;
+  color: #23483F;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 10px 28px rgba(7, 70, 58, 0.18);
+  animation: toast-in 0.25s ease;
+}
+
+.toast.error {
+  border-left-color: #D63A5A;
+}
+
+.toast-icon {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #FFFFFF;
+  background: #13A88F;
+}
+
+.toast.error .toast-icon {
+  background: #D63A5A;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 750px) {
+  .toast-container {
+    top: 84px;
+    left: 12px;
+    right: 12px;
+  }
+
+  .toast {
+    min-width: 0;
+    max-width: none;
+  }
+}
