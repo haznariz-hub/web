@@ -154,13 +154,55 @@ const rolePermissions = {
 };
 
 const menuIcons = {
-  Dashboard: "▦",
-  Inventory: "▤",
-  "Master Data": "▧",
-  "Update Asset": "↻",
-  "Report View": "▥",
-  History: "◷",
-  Settings: "⚙",
+  Dashboard: (
+    <LgIcon size={19}>
+      <rect x="3" y="3" width="7" height="7" rx="2" />
+      <rect x="14" y="3" width="7" height="7" rx="2" />
+      <rect x="3" y="14" width="7" height="7" rx="2" />
+      <rect x="14" y="14" width="7" height="7" rx="2" />
+    </LgIcon>
+  ),
+  Inventory: (
+    <LgIcon size={19}>
+      <path d="M21 8l-9-5-9 5 9 5 9-5z" />
+      <path d="M3 8v8l9 5 9-5V8" />
+      <path d="M12 13v8" />
+    </LgIcon>
+  ),
+  "Master Data": (
+    <LgIcon size={19}>
+      <ellipse cx="12" cy="5" rx="8" ry="3" />
+      <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
+      <path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+    </LgIcon>
+  ),
+  "Update Asset": (
+    <LgIcon size={19}>
+      <path d="M20 12a8 8 0 1 1-2.3-5.7" />
+      <path d="M20 4v5h-5" />
+    </LgIcon>
+  ),
+  "Report View": (
+    <LgIcon size={19}>
+      <path d="M4 20V4" />
+      <path d="M4 20h16" />
+      <path d="M8 16v-5M12 16V8M16 16v-3" />
+    </LgIcon>
+  ),
+  History: (
+    <LgIcon size={19}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </LgIcon>
+  ),
+  Settings: (
+    <LgIcon size={19}>
+      <path d="M4 6h8.8M17.2 6H20M4 12h2.8M11.2 12H20M4 18h10.8M19.2 18H20" />
+      <circle cx="15" cy="6" r="2.2" />
+      <circle cx="9" cy="12" r="2.2" />
+      <circle cx="17" cy="18" r="2.2" />
+    </LgIcon>
+  ),
 };
 
 // ==========================================
@@ -193,21 +235,23 @@ const StatusBadge = ({ value }) =>
     "-"
   );
 // Ikon garis sederhana untuk halaman login
-const LgIcon = ({ children, size = 18 }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    {children}
-  </svg>
-);
+function LgIcon({ children, size = 18 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
 
 const emptyForm = {
   category: defaultCategories[0],
@@ -449,6 +493,32 @@ function App() {
     setTimeout(() => {
       setToasts((previous) => previous.filter((t) => t.id !== id));
     }, 3500);
+  };
+  const [confirmState, setConfirmState] = useState(null);
+
+  // Pengganti window.confirm: mengembalikan Promise true/false
+  const askConfirm = (message, confirmLabel = "Hapus") =>
+    new Promise((resolve) => {
+      setConfirmState({ message, confirmLabel, resolve });
+    });
+
+  const closeConfirm = (result) => {
+    confirmState?.resolve(result);
+    setConfirmState(null);
+  };
+  const [promptState, setPromptState] = useState(null);
+  const [promptValue, setPromptValue] = useState("");
+
+  // Pengganti window.prompt: mengembalikan teks, atau null jika dibatalkan
+  const askInput = (title, defaultValue = "", confirmLabel = "Simpan") =>
+    new Promise((resolve) => {
+      setPromptValue(defaultValue);
+      setPromptState({ title, confirmLabel, resolve });
+    });
+
+  const closePrompt = (result) => {
+    promptState?.resolve(result);
+    setPromptState(null);
   };
 
   const [history, setHistory] = useState([]);
@@ -968,7 +1038,7 @@ function App() {
   // ==========================================
 
   const deleteData = async (item) => {
-    const confirmDelete = window.confirm(
+    const confirmDelete = await askConfirm(
       `Apakah Anda yakin ingin menghapus peralatan ${item.serial}?`
     );
 
@@ -1070,7 +1140,7 @@ function App() {
       return;
     }
 
-    const input = window.prompt("Ubah nama kategori:", category);
+    const input = await askInput("Ubah nama kategori", category);
 
     if (input === null) return;
 
@@ -1143,9 +1213,7 @@ function App() {
       return;
     }
 
-    const confirmDelete = window.confirm(
-      `Hapus kategori "${category}"?`
-    );
+    const confirmDelete = await askConfirm(`Hapus kategori "${category}"?`);
 
     if (!confirmDelete) return;
 
@@ -1697,7 +1765,13 @@ function App() {
 
       <div className="stats-grid">
         <div className="stat-card">
-          <div className="stat-icon purple">▦</div>
+          <div className="stat-icon purple">
+            <LgIcon size={24}>
+              <path d="M21 8l-9-5-9 5 9 5 9-5z" />
+              <path d="M3 8v8l9 5 9-5V8" />
+              <path d="M12 13v8" />
+            </LgIcon>
+          </div>
           <div>
             <p>Total Peralatan</p>
             <h2>{totalAssets}</h2>
@@ -1706,7 +1780,12 @@ function App() {
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon green">✓</div>
+          <div className="stat-icon green">
+            <LgIcon size={24}>
+              <circle cx="12" cy="12" r="9" />
+              <path d="M8 12.5l2.7 2.7L16 9.5" />
+            </LgIcon>
+          </div>
           <div>
             <p>In Service</p>
             <h2>{countStatus("IS")}</h2>
@@ -1715,7 +1794,12 @@ function App() {
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon orange">◷</div>
+          <div className="stat-icon orange">
+            <LgIcon size={24}>
+              <circle cx="11" cy="11" r="7" />
+              <path d="M21 21l-4.3-4.3" />
+            </LgIcon>
+          </div>
           <div>
             <p>Perlu Pemeriksaan</p>
             <h2>{countStatus("PP")}</h2>
@@ -1724,7 +1808,12 @@ function App() {
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon red">!</div>
+          <div className="stat-icon red">
+            <LgIcon size={24}>
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v5M12 16.5v.01" />
+            </LgIcon>
+          </div>
           <div>
             <p>Out of Service</p>
             <h2>{countStatus("OOS")}</h2>
@@ -1876,7 +1965,12 @@ function App() {
                 setActive("Inventory");
               }}
             >
-              <span>▦</span>
+              <span>
+                <LgIcon size={20}>
+                  <path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z" />
+                  <path d="M9 12l2.2 2.2L15.5 10" />
+                </LgIcon>
+              </span>
               <strong>{category}</strong>
               <small>
                 {
@@ -2030,20 +2124,12 @@ function App() {
           </div>
         </div>
                 {can.manageCategory && (
-        <form
-          onSubmit={addCategory}
-          style={{
-            display: "flex",
-            gap: "10px",
-            marginBottom: "16px",
-          }}
-        >
+        <form onSubmit={addCategory} className="category-form">
           <input
             type="text"
             value={newCategory}
             onChange={(event) => setNewCategory(event.target.value)}
             placeholder="Nama kategori baru, contoh: Relay Bay"
-            style={{ flex: 1 }}
           />
 
           <button
@@ -2359,9 +2445,10 @@ function App() {
                 className="history-clear"
                 onClick={async () => {
                   if (
-                    !window.confirm(
-                      "Hapus seluruh riwayat aktivitas? Tindakan ini tidak bisa dibatalkan."
-                    )
+                    !(await askConfirm(
+                      "Hapus seluruh riwayat aktivitas? Tindakan ini tidak bisa dibatalkan.",
+                      "Hapus Riwayat"
+                    ))
                   )
                     return;
 
@@ -2851,8 +2938,12 @@ function App() {
             className="sidebar-logout"
             onClick={handleLogout}
           >
-            <span>↪</span>
-            Logout
+            <LgIcon size={18}>
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <path d="M16 17l5-5-5-5" />
+            <path d="M21 12H9" />
+          </LgIcon>
+          Logout
           </button>
         </div>
       </aside>
@@ -3220,6 +3311,91 @@ function App() {
           </div>
         </div>
       )}
+      {confirmState && (
+      <div
+        className="modal-overlay"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closeConfirm(false);
+        }}
+      >
+        <div className="confirm-dialog" role="alertdialog" aria-modal="true">
+          <div className="confirm-icon">
+            <LgIcon size={26}>
+              <path d="M4 7h16" />
+              <path d="M9 7V4h6v3" />
+              <path d="M6 7l1 13h10l1-13" />
+              <path d="M10 11v6M14 11v6" />
+            </LgIcon>
+          </div>
+
+          <h3>Konfirmasi</h3>
+          <p>{confirmState.message}</p>
+
+          <div className="confirm-actions">
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => closeConfirm(false)}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              className="button danger"
+              onClick={() => closeConfirm(true)}
+            >
+              {confirmState.confirmLabel}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    {promptState && (
+  <div
+    className="modal-overlay"
+    onClick={(event) => {
+      if (event.target === event.currentTarget) closePrompt(null);
+    }}
+  >
+    <form
+      className="confirm-dialog prompt-dialog"
+      onSubmit={(event) => {
+        event.preventDefault();
+        closePrompt(promptValue);
+      }}
+    >
+      <div className="confirm-icon prompt-icon">
+        <LgIcon size={26}>
+          <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+          <path d="M13.5 6.5l4 4" />
+        </LgIcon>
+      </div>
+
+      <h3>{promptState.title}</h3>
+
+      <input
+        type="text"
+        autoFocus
+        value={promptValue}
+        onChange={(event) => setPromptValue(event.target.value)}
+        onFocus={(event) => event.target.select()}
+      />
+
+      <div className="confirm-actions">
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => closePrompt(null)}
+        >
+          Batal
+        </button>
+        <button type="submit" className="button primary">
+          {promptState.confirmLabel}
+        </button>
+      </div>
+    </form>
+  </div>
+)}
       <div className="toast-container">
         {toasts.map((toast) => (
           <div key={toast.id} className={`toast ${toast.type}`}>
