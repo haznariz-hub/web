@@ -882,17 +882,6 @@ textarea::placeholder {
 }
 
 .status-donut {
-  width: 170px;
-  height: 170px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  filter: drop-shadow(0 8px 16px rgba(19, 168, 143, 0.18));
-}
-
-.status-donut {
   width: 230px;
   height: 230px;
   border-radius: 50%;
@@ -1178,7 +1167,8 @@ textarea::placeholder {
 .table-container table {
   width: 100%;
   min-width: 1500px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   table-layout: auto;
 }
 
@@ -1197,7 +1187,8 @@ textarea::placeholder {
   text-align: center;
   vertical-align: middle;
   white-space: nowrap;
-  border: 1px solid #B5DCCF;
+  border: solid #B5DCCF;
+  border-width: 0 1px 1px 0;
 }
 
 /* Isi tabel */
@@ -1209,7 +1200,8 @@ textarea::placeholder {
   text-align: center;
   vertical-align: middle;
   white-space: nowrap;
-  border: 1px solid #D5E6DF;
+  border: solid #D5E6DF;
+  border-width: 0 1px 1px 0;
 }
 
 /* Warna baris bergantian + hover */
@@ -1271,16 +1263,6 @@ textarea::placeholder {
   text-align: center;
 }
 
-/* Keterangan Mastertrip */
-.table-container table th:nth-child(18),
-.table-container table td:nth-child(18) {
-  min-width: 180px;
-  text-align: center;
-  vertical-align: middle;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 /* Kolom Aksi */
 .table-container table th:last-child,
 .table-container table td:last-child {
@@ -1295,17 +1277,6 @@ textarea::placeholder {
   gap: 8px;
   white-space: nowrap;
 }
-/* Perbaikan garis tabel yang hilang */
-.table-container table {
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.table-container table thead th,
-.table-container table tbody td {
-  border-width: 0 1px 1px 0;
-}
-
 
 /* ==========================================
    15. PAGINATION
@@ -1705,17 +1676,18 @@ textarea::placeholder {
 .settings-layout {
   display: grid;
   grid-template-columns: 190px minmax(0, 1fr);
-  min-height: 390px;
+  min-height: 460px;
   overflow: hidden;
   background: #FFFFFF;
   border: 1px solid #D5EAE2;
-  border-radius: 17px;
-  box-shadow: 0 7px 22px rgba(34, 105, 84, 0.08);
+  border-radius: 22px;
+  box-shadow: var(--shadow-lift);
 }
 
+/* --- Sidebar --- */
 .settings-sidebar {
   padding: 22px 14px;
-  background: #EAF7F1;
+  background: linear-gradient(165deg, #064E43, #087F70 60%, #13A88F);
   border-right: 1px solid #D5EAE2;
 }
 
@@ -1725,15 +1697,13 @@ textarea::placeholder {
   align-items: center;
   gap: 8px;
   padding: 0 8px 25px;
-  color: #087565;
+  color: #CFF5EA;
   font-size: 12px;
   font-weight: 800;
 }
 
 .settings-brand span:first-child,
-.settings-brand-divider {
-  color: #13A88F;
-}
+.settings-brand-divider { color: #CFF5EA; }
 
 .settings-nav {
   display: flex;
@@ -1745,30 +1715,36 @@ textarea::placeholder {
   width: 100%;
   padding: 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: 12px;
   background: transparent;
-  color: #23483F;
+  color: rgba(255, 255, 255, 0.85);
   font-size: 13px;
+  font-weight: 600;
   text-align: left;
 }
 
 .settings-nav-item:hover {
-  background: #DDF1E9;
+  background: rgba(255, 255, 255, 0.12);
+  transform: translateX(3px);
 }
 
 .settings-nav-item.active {
-  background: #C9EDE0;
+  background: #FFFFFF;
   color: #075E50;
   font-weight: 700;
+  box-shadow: inset 4px 0 0 var(--gold), 0 6px 16px rgba(0, 0, 0, 0.18);
 }
 
+/* --- Isi --- */
 .settings-content {
   min-width: 0;
-  padding: 25px 24px;
+  padding: 30px 32px;
 }
 
 .settings-content-heading {
   margin-bottom: 22px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #E3EFEA;
 }
 
 .settings-content-heading h2 {
@@ -1785,10 +1761,20 @@ textarea::placeholder {
   line-height: 1.6;
 }
 
+/* --- Info berbentuk kartu --- */
 .settings-fields {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: 17px;
+}
+
+.settings-field {
+  padding: 18px;
+  border: 1px solid #E1EEE9;
+  border-top: 3px solid var(--teal);
+  border-radius: 14px;
+  background: linear-gradient(160deg, #FFFFFF, #F1F9F5);
+  box-shadow: var(--shadow-soft);
 }
 
 .settings-field label {
@@ -1801,12 +1787,9 @@ textarea::placeholder {
 
 .settings-value {
   min-height: 20px;
-  padding: 10px 12px;
-  border: 1px solid #D5EAE2;
-  border-radius: 7px;
-  background: #F2FAF7;
   color: #23483F;
-  font-size: 13px;
+  font-size: 16px;
+  font-weight: 700;
   line-height: 1.5;
 }
 
@@ -1833,6 +1816,203 @@ textarea::placeholder {
   line-height: 1.6;
   color: #526D62;
 }
+
+/* --- Manajemen User: judul & tombol --- */
+.user-management-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.user-management-header h3 {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.settings-content button:not(.button):not(.close-button) {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 10px;
+  background: var(--brand-gradient);
+  color: #FFFFFF;
+  font-weight: 700;
+  box-shadow: var(--brand-shadow);
+}
+
+.settings-content .user-management button.btn-primary {
+  padding: 11px 20px;
+  border: 1px solid rgba(232, 217, 174, 0.7);
+  border-radius: 12px;
+  background: linear-gradient(120deg, #064E43, #087F70 55%, #13A88F);
+  box-shadow: 0 8px 20px rgba(6, 78, 67, 0.25);
+}
+
+/* --- Form user --- */
+.user-form {
+  margin: 12px 0 20px;
+  padding: 20px;
+  border: 1px solid #D5EAE2;
+  border-top: 3px solid var(--gold);
+  border-radius: 14px;
+  background: #F8FCFA;
+  box-shadow: var(--shadow-soft);
+}
+
+.user-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.user-form label {
+  display: block;
+  margin-bottom: 6px;
+  color: #315F53;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.user-form input,
+.user-form select {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #D2E7DE;
+  border-radius: 9px;
+  background: #FFFFFF !important;
+  color: #23483F !important;
+  -webkit-text-fill-color: #23483F;
+  caret-color: #23483F;
+  color-scheme: light;
+}
+
+.user-form input::placeholder {
+  color: #9BB6AE;
+  -webkit-text-fill-color: #9BB6AE;
+}
+
+/* --- Kartu ringkasan (satu warna) --- */
+.um-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.um-stat {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #0A6B5C;
+  color: #FFFFFF;
+  box-shadow: var(--shadow-soft);
+}
+
+.um-stat span {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+}
+
+.um-stat strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 26px;
+}
+
+/* --- Tabel user --- */
+.user-table-wrapper {
+  overflow-x: auto;
+  border: 1px solid #E1EEE9;
+  border-radius: 18px;
+  background: #FFFFFF;
+  box-shadow: var(--shadow-soft);
+}
+
+.user-table {
+  width: 100%;
+  min-width: 700px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.user-table th,
+.user-table td {
+  padding: 14px 16px;
+  text-align: center;   /* tadinya: left */
+  vertical-align: middle;
+  font-size: 13px;
+  border-right: 1px solid #D5E6DF; /* garis pemisah kolom */
+}
+
+/* Warna header polos, dipasang di baris agar tidak belang */
+.user-table thead tr {
+  background: #0A6B5C;
+}
+
+.user-table th {
+  border-right-color: rgba(255, 255, 255, 0.25);
+  color: #FFFFFF;
+  font-size: 11.5px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.user-table td {
+  color: #2B4A41;
+  border-bottom: 1px solid #E3EFEA;
+}
+
+.user-table th:first-child,
+.user-table td:first-child,
+.user-table th:last-child,
+.user-table td:last-child {
+  text-align: center;
+}
+
+.user-table tbody tr:nth-child(even) { background: #F8FCFA; }
+.user-table tbody tr:hover { background: #EDF8F4; }
+.user-table tbody tr:last-child td { border-bottom: none; }
+.user-table th:last-child,
+.user-table td:last-child { border-right: none; }
+
+/* --- Avatar & badge role --- */
+.um-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.um-avatar {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #E8D9AE;
+  color: #064E43;
+  font-weight: 800;
+}
+
+.um-role {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.um-role.admin   { background: #FFF4D6; color: #8A6310; }
+.um-role.petugas { background: #D9F5E8; color: #087B55; }
+.um-role.asmen   { background: #E3EEFB; color: #275A99; }
 
 
 /* ==========================================

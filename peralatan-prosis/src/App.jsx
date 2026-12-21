@@ -487,6 +487,7 @@ const [userForm, setUserForm] = useState({
 });
 const [userLoading, setUserLoading] = useState(false);
 const [userMessage, setUserMessage] = useState("");
+const [editingUserId, setEditingUserId] = useState(null);
 
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -513,6 +514,93 @@ const [userMessage, setUserMessage] = useState("");
       setToasts((previous) => previous.filter((t) => t.id !== id));
     }, 3500);
   };
+  // ====== MANAJEMEN USER ======
+  const fetchUsers = async () => {
+    try {
+      const response = await fetch("http://localhost:5001/api/users", {
+        headers: authHeaders(),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message);
+      setUsers(result.data);
+    } catch (err) {
+      showToast("Gagal mengambil daftar user: " + err.message);
+    }
+  };
+
+  useEffect(() => {
+    if (admin && userRole === "admin" && settingsTab === "Manajemen User") {
+      fetchUsers();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [admin, userRole, settingsTab]);
+
+  const resetUserForm = () => {
+  setEditingUserId(null);
+  setUserForm({ display_name: "", username: "", password: "", role: "petugas" });
+  setUserMessage("");
+};
+
+const handleAddUser = async (event) => {
+  event.preventDefault();
+  setUserLoading(true);
+  setUserMessage("");
+
+  try {
+    const url = "http://localhost:5001/api/users";
+    const response = await fetch(editingUserId ? `${url}/${editingUserId}` : url, {
+      method: editingUserId ? "PUT" : "POST",
+      headers: authHeaders(),
+      body: JSON.stringify(userForm),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message);
+
+    await fetchUsers();
+    resetUserForm();
+    setShowUserForm(false);
+    showToast("Data pengguna berhasil disimpan.");
+  } catch (err) {
+    setUserMessage(err.message);
+  } finally {
+    setUserLoading(false);
+  }
+};
+
+const openEditUser = (user) => {
+  setEditingUserId(user.id);
+  setUserForm({
+    display_name: user.display_name || "",
+    username: user.username,
+    password: "",
+    role: user.role,
+  });
+  setUserMessage("");
+  setShowUserForm(true);
+};
+
+const deleteUser = async (user) => {
+  if (!(await askConfirm(`Hapus user "${user.username}"?`))) return;
+
+  try {
+    const response = await fetch(`http://localhost:5001/api/users/${user.id}`, {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message);
+
+    setUsers((previous) => previous.filter((u) => u.id !== user.id));
+    if (editingUserId === user.id) {
+      resetUserForm();
+      setShowUserForm(false);
+    }
+    showToast("Pengguna berhasil dihapus.");
+  } catch (err) {
+    showToast("Gagal menghapus: " + err.message);
+  }
+};
+
   const [confirmState, setConfirmState] = useState(null);
 
   // Pengganti window.confirm: mengembalikan Promise true/false
@@ -2717,7 +2805,7 @@ const [userMessage, setUserMessage] = useState("");
           className="btn-primary"
           onClick={() => {
             setShowUserForm(!showUserForm);
-            setUserMessage("");
+            resetUserForm();
           }}
         >
           {showUserForm ? "Tutup Form" : "+ Tambah User"}
@@ -2771,8 +2859,9 @@ const [userMessage, setUserMessage] = useState("");
                     password: e.target.value,
                   })
                 }
-                minLength={8}
-                required
+                minLength={5}
+                required={!editingUserId}
+                placeholder={editingUserId ? "Kosongkan jika tidak diganti" : ""}
               />
             </div>
 
@@ -2799,42 +2888,89 @@ const [userMessage, setUserMessage] = useState("");
             className="btn-primary"
             disabled={userLoading}
           >
-            {userLoading ? "Menyimpan..." : "Simpan User"}
+            {userLoading
+              ? "Menyimpan..."
+              : editingUserId
+                ? "Simpan Perubahan"
+                : "Simpan User"}
           </button>
 
           {userMessage && <p>{userMessage}</p>}
         </form>
       )}
 
-      <div className="user-table-wrapper">
-        <table className="user-table">
-          <thead>
-            <tr>
-              <th>No</th>
-              <th>Nama Lengkap</th>
-              <th>Username</th>
-              <th>Role</th>
-            </tr>
-          </thead>
+      <div className="um-stats">
+  {[
+    ["Total Pengguna", users.length],
+    ["Admin", users.filter((u) => normalizeRole(u.role) === "admin").length],
+    ["Petugas", users.filter((u) => normalizeRole(u.role) === "petugas").length],
+    ["Asisten Manager", users.filter((u) => normalizeRole(u.role) === "asmen").length],
+  ].map(([label, jumlah]) => (
+    <div className="um-stat" key={label}>
+      <span>{label}</span>
+      <strong>{jumlah}</strong>
+    </div>
+  ))}
+</div>
 
-          <tbody>
-            {users.map((user, index) => (
-              <tr key={user.id}>
-                <td>{index + 1}</td>
-                <td>{user.display_name}</td>
-                <td>{user.username}</td>
-                <td>{user.role}</td>
-              </tr>
-            ))}
-
-            {users.length === 0 && (
-              <tr>
-                <td colSpan="4">Belum ada data pengguna.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+<div className="user-table-wrapper">
+  <table className="user-table">
+    <colgroup>
+      <col style={{ width: "70px" }} />
+      <col />
+      <col style={{ width: "20%" }} />
+      <col style={{ width: "20%" }} />
+      <col style={{ width: "200px" }} />
+    </colgroup>
+    <thead>
+      <tr>
+        <th>No</th>
+        <th>Nama Lengkap</th>
+        <th>Username</th>
+        <th>Role</th>
+        <th>Aksi</th>
+      </tr>
+    </thead>
+    <tbody>
+      {users.map((user, index) => (
+        <tr key={user.id}>
+          <td>{index + 1}</td>
+          <td>
+            <div className="um-person">
+              <span className="um-avatar">
+                {(user.display_name || user.username).charAt(0).toUpperCase()}
+              </span>
+              <strong>{user.display_name || "-"}</strong>
+            </div>
+          </td>
+          <td>{user.username}</td>
+          <td>
+            <span className={`um-role ${normalizeRole(user.role)}`}>
+              {roleLabels[normalizeRole(user.role)]}
+            </span>
+          </td>
+          <td>
+            <div className="inventory-actions">
+              <button className="button secondary" onClick={() => openEditUser(user)}>
+                Edit
+              </button>
+              {user.username !== admin.username && (
+                <button className="button danger" onClick={() => deleteUser(user)}>
+                  Hapus
+                </button>
+              )}
+            </div>
+          </td>
+        </tr>
+      ))}
+      {users.length === 0 && (
+        <tr>
+          <td colSpan="5">Belum ada data pengguna.</td>
+        </tr>
+      )}
+    </tbody>
+  </table>
+</div>
     </div>
   ) : settingsTab !== "Manajemen User" ? (
     <div className="settings-fields">

@@ -109,10 +109,10 @@ app.post("/api/users", verifyToken, verifyAdmin, async (req, res) => {
       });
     }
 
-    if (password.length < 8) {
+    if (password.length < 5) {
       return res.status(400).json({
         status: "error",
-        message: "Password minimal 8 karakter.",
+        message: "Password minimal 5 karakter.",
       });
     }
 
@@ -161,6 +161,64 @@ app.post("/api/users", verifyToken, verifyAdmin, async (req, res) => {
     });
   }
 });
+
+// Ubah user (password boleh dikosongkan)
+app.put("/api/users/:id", verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const { username, password, display_name, role } = req.body;
+
+    if (!username?.trim() || !display_name?.trim() ||
+        !["admin", "petugas", "asmen"].includes(role)) {
+      return res.status(400).json({ message: "Data tidak lengkap atau role tidak valid." });
+    }
+    if (password && password.length < 5) {
+      return res.status(400).json({ message: "Password minimal 5 karakter." });
+    }
+    if (String(req.user.id) === req.params.id && role !== "admin") {
+      return res.status(400).json({ message: "Tidak bisa menurunkan role akun sendiri." });
+    }
+
+    const sama = await pool.query(
+      "SELECT 1 FROM public.admin_users WHERE username = $1 AND id::text <> $2",
+      [username.trim(), req.params.id]
+    );
+    if (sama.rowCount > 0) {
+      return res.status(409).json({ message: "Username sudah digunakan." });
+    }
+
+    const hash = password ? await bcrypt.hash(password, 10) : null;
+    const result = await pool.query(
+      `UPDATE public.admin_users
+       SET username = $1, display_name = $2, role = $3,
+           password_hash = COALESCE($4, password_hash)
+       WHERE id = $5
+       RETURNING id, username, display_name, role`,
+      [username.trim(), display_name.trim(), role, hash, req.params.id]
+    );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: "User tidak ditemukan." });
+    }
+    res.json({ data: result.rows[0] });
+  } catch (error) {
+    console.error("Gagal mengubah user:", error);
+    res.status(500).json({ message: "Gagal mengubah pengguna." });
+  }
+});
+
+// Hapus user
+app.delete("/api/users/:id", verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    if (String(req.user.id) === req.params.id) {
+      return res.status(400).json({ message: "Tidak bisa menghapus akun sendiri." });
+    }
+    await pool.query("DELETE FROM public.admin_users WHERE id = $1", [req.params.id]);
+    res.json({ status: "success" });
+  } catch (error) {
+    console.error("Gagal menghapus user:", error);
+    res.status(500).json({ message: "Gagal menghapus pengguna." });
+  }
+});
+
 // ======================================
 // CEK ROLE & CATAT RIWAYAT
 // ======================================
