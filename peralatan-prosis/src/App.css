@@ -2944,6 +2944,7 @@ textarea::placeholder {
 
 .lg-hero h1 {
   margin: 18px 0 14px;
+  color: #FFFFFF;
   font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: clamp(32px, 4.2vw, 54px);
   font-weight: 800;
