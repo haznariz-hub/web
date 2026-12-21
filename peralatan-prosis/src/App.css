@@ -1281,6 +1281,16 @@ textarea::placeholder {
   gap: 8px;
   white-space: nowrap;
 }
+/* Perbaikan garis tabel yang hilang */
+.table-container table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table-container table thead th,
+.table-container table tbody td {
+  border-width: 0 1px 1px 0;
+}
 
 
 /* ==========================================
@@ -1428,6 +1438,14 @@ textarea::placeholder {
 .category-form .button:disabled {
   opacity: 0.65;
   cursor: not-allowed;
+}
+
+.category-form select {
+  padding: 0 12px;
+  border: 1px solid #D2E7DE;
+  border-radius: 9px;
+  background: #FFFFFF;
+  color: #315B50;
 }
 
 

@@ -251,7 +251,7 @@ const mastertripCols = (
   brand: "merek",
   type: "type",
   serial: "no_sery",
-  setting: "setting",
+  setting: "skema",
   target: "target",
   terpasang: "terpasang",
   scanning: "scaning",
@@ -262,7 +262,6 @@ const mastertripCols = (
   dnp3_18,
   heartbeat: "heartbrid",
   wd: "wd",
-  keterangan: "keterangan",
   status_id: "status_id",
   keterangan_kondisi: "keterangan_kondisi",
 });
@@ -276,6 +275,7 @@ const relayCols = (equipment, target, heartbeat) => ({
   type: "TYPE",
   serial: "NO SERY",
   setting: "SETTING",
+  rasio_ct: "Rasio CT",
   target,
   terpasang: "Terpasang",
   scanning: "Scaning",
@@ -296,37 +296,37 @@ const TABLE_CONFIG = [
     category: "Mastertrip Mini",
     table: "mastertrip_mini",
     kind: "mastertrip",
-    cols: mastertripCols("sel_489", "dnp3_0_4", "dnp3_18"),
+    cols: mastertripCols("fungsi"),
   },
   {
     category: "Mastertrip DS",
     table: "mastertrip_ds",
     kind: "mastertrip",
-    cols: mastertripCols("mastertrip"),
+    cols: mastertripCols("fungsi"),
   },
   {
     category: "Mastertrip ADS",
     table: "mastertrip_ads",
     kind: "mastertrip",
-    cols: mastertripCols("mastertrip"),
+    cols: mastertripCols("fungsi"),
   },
   {
     category: "Relay UFR Island",
     table: "relay_ufr_island",
     kind: "ufr",
-    cols: relayCols("UFR", "Target", "Heartbrid"),
+    cols: relayCols("OLS/UFR/ISLAND", "Target", "Heartbeat"),
   },
   {
     category: "Relay UFR Tahapan",
     table: "relay_ufr_tahapan",
     kind: "ufr",
-    cols: relayCols("UFR", "Target Trafo", "HeartBeat"),
+    cols: relayCols("OLS/UFR/ISLAND", "Target", "Heartbeat"),
   },
   {
     category: "Relay OLS",
     table: "relay_ols",
-    kind: "ols",
-    cols: relayCols("OLS/UFR/ISLAND", "BAY", "Heartbeat"),
+    kind: "ufr",
+    cols: relayCols("OLS/UFR/ISLAND", "Target", "Heartbeat"),
   },
 ];
 
@@ -338,6 +338,7 @@ const FIELDS = [
   "type",
   "serial",
   "setting",
+  "rasio_ct",
   "target",
   "terpasang",
   "scanning",
@@ -373,6 +374,7 @@ const GENERAL_CONFIG = {
     type: "type",
     serial: "serial",
     setting: "setting",
+    rasio_ct: "Rasio CT",
     target: "target",
     terpasang: "terpasang",
     scanning: "scanning",
@@ -393,17 +395,38 @@ const GENERAL_CONFIG = {
 TABLE_CONFIG.push(GENERAL_CONFIG);
 
 // Cari tabel tujuan: kategori bawaan dulu, lalu kategori buatan admin
+// Cari tabel tujuan
+const TEMPLATE = { mastertrip: "mastertrip_ds", relay: "relay_ufr_tahapan" };
+
+const dynamicConfig = (row) => ({
+  ...getConfigByTable(TEMPLATE[row.jenis] || TEMPLATE.relay),
+  category: row.nama_kategori,
+  table: row.nama_tabel,
+});
+
+const getDynamicConfigs = async () => {
+  const result = await pool.query(
+    "SELECT nama_kategori, nama_tabel, jenis FROM public.kategori WHERE nama_tabel IS NOT NULL"
+  );
+  return result.rows.map(dynamicConfig);
+};
+
+const findConfigByTable = async (table) =>
+  getConfigByTable(table) ||
+  (await getDynamicConfigs()).find((c) => c.table === table);
+
 const resolveConfig = async (category) => {
   const fixed = getConfigByCategory(category);
   if (fixed) return fixed;
 
   const result = await pool.query(
-    `SELECT nama_kategori FROM public.kategori
+    `SELECT nama_kategori, nama_tabel, jenis FROM public.kategori
      WHERE LOWER(nama_kategori) = LOWER($1)`,
     [String(category || "").trim()]
   );
-
-  return result.rows.length > 0 ? GENERAL_CONFIG : null;
+  const row = result.rows[0];
+  if (!row) return null;
+  return row.nama_tabel ? dynamicConfig(row) : GENERAL_CONFIG;
 };
 
 // id dari frontend berbentuk "nama_tabel-no"
@@ -450,6 +473,7 @@ const extractValues = (config, body) => {
     type: toValue(body.type),
     serial: toValue(body.serial),
     setting: toValue(body.setting),
+    rasio_ct: toValue(body.rasio_ct),
     target: toValue(target),
     terpasang: toValue(body.terpasang),
     scanning: toValue(body.scanning),
@@ -487,6 +511,7 @@ const mapRow = (config, row) => {
     type: col("type"),
     serial: col("serial"),
     setting: col("setting"),
+    rasio_ct: col("rasio_ct"),
     target,
     targetTrafo: target,
     bay: config.kind === "ols" ? target : null,
@@ -505,6 +530,7 @@ const mapRow = (config, row) => {
     keterangan_kondisi: row.keterangan_kondisi ?? "",
     equipmentStatus: null,
     scanDate: null,
+     raw: row, // baris asli dari database
   };
 };
 
@@ -541,8 +567,9 @@ const insertRow = async (db, config, body) => {
   const no = await getNextNo(db, config);
   const values = extractValues(config, body);
 
-  const columns = [config.cols.no, ...FIELDS.map((f) => config.cols[f])];
-  const params = [no, ...FIELDS.map((f) => values[f])];
+  const fields = FIELDS.filter((f) => config.cols[f]);
+  const columns = [config.cols.no, ...fields.map((f) => config.cols[f])];
+  const params = [no, ...fields.map((f) => values[f])];
 
   if (config.categoryCol) {
     columns.push(config.categoryCol);
@@ -565,11 +592,9 @@ const insertRow = async (db, config, body) => {
 const updateRow = async (db, config, no, body) => {
   const values = extractValues(config, body);
 
-  let setSql = FIELDS.map(
-    (f, i) => `"${config.cols[f]}" = $${i + 1}`
-  ).join(", ");
-
-  const params = [...FIELDS.map((f) => values[f]), no];
+  const fields = FIELDS.filter((f) => config.cols[f]);
+  let setSql = fields.map((f, i) => `"${config.cols[f]}" = $${i + 1}`).join(", ");
+  const params = [...fields.map((f) => values[f]), no];
 
   if (config.categoryCol) {
     params.push(toValue(body.category));
@@ -579,7 +604,7 @@ const updateRow = async (db, config, no, body) => {
   const result = await db.query(
     `UPDATE public."${config.table}"
      SET ${setSql}
-     WHERE "${config.cols.no}"::text = $${FIELDS.length + 1}
+     WHERE "${config.cols.no}"::text = $${fields.length + 1}
      RETURNING *`,
     params
   );
@@ -629,7 +654,7 @@ app.get("/api/equipment", async (req, res) => {
   try {
     const allData = [];
 
-    for (const config of TABLE_CONFIG) {
+    for (const config of [...TABLE_CONFIG, ...(await getDynamicConfigs())]) {
       const noCol = config.cols.no;
 
       const result = await pool.query(`
@@ -719,7 +744,7 @@ app.put(
   requireRole("admin", "petugas"),
   async (req, res) => {
     const parsed = parseId(req.params.id);
-    const oldConfig = parsed && getConfigByTable(parsed.table);
+    const oldConfig = parsed && (await findConfigByTable(parsed.table)); getConfigByTable(parsed.table);
 
     if (!oldConfig) {
       return res.status(400).json({
@@ -803,7 +828,7 @@ app.delete(
   requireRole("admin"),
   async (req, res) => {
     const parsed = parseId(req.params.id);
-    const config = parsed && getConfigByTable(parsed.table);
+    const config = parsed && (await findConfigByTable(parsed.table)); getConfigByTable(parsed.table);
 
     if (!config) {
       return res.status(400).json({
@@ -903,7 +928,7 @@ app.delete(
 app.get("/api/kategori", async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT id_kategori, nama_kategori
+      SELECT id_kategori, nama_kategori, jenis
       FROM public.kategori
       ORDER BY id_kategori
     `);
@@ -925,47 +950,40 @@ app.get("/api/kategori", async (req, res) => {
 // TAMBAH KATEGORI BARU
 // ======================================
 
-app.post(
-  "/api/kategori",
-  verifyToken,
-  requireRole("admin"),
-  async (req, res) => {
+app.post("/api/kategori", verifyToken, requireRole("admin"), async (req, res) => {
   const nama = String(req.body.nama_kategori || "").trim();
+  const jenis = req.body.jenis === "mastertrip" ? "mastertrip" : "relay";
+  const tabel = nama.toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 50);
 
-  if (!nama) {
-    return res.status(400).json({
-      status: "error",
-      message: "Nama kategori wajib diisi.",
-    });
+  if (!tabel) {
+    return res.status(400).json({ status: "error", message: "Nama kategori wajib diisi." });
   }
 
+  const client = await pool.connect();
   try {
-    const result = await pool.query(
-      `INSERT INTO public.kategori (nama_kategori)
-       VALUES ($1)
-       RETURNING id_kategori, nama_kategori`,
-      [nama]
+    await client.query("BEGIN");
+    const result = await client.query(
+      `INSERT INTO public.kategori (nama_kategori, nama_tabel, jenis)
+       VALUES ($1, $2, $3) RETURNING id_kategori, nama_kategori, jenis`,
+      [nama, tabel, jenis]
     );
-
-    res.status(201).json({
-      status: "success",
-      message: "Kategori berhasil ditambahkan.",
-      data: result.rows[0],
-    });
+    await client.query(
+      `CREATE TABLE public."${tabel}" (LIKE public."${TEMPLATE[jenis]}" INCLUDING ALL)`
+    );
+    await client.query("COMMIT");
+    res.status(201).json({ status: "success", data: result.rows[0] });
   } catch (error) {
-    // 23505 = nama kategori sudah ada (UNIQUE)
-    if (error.code === "23505") {
-      return res.status(409).json({
-        status: "error",
-        message: "Kategori tersebut sudah ada.",
-      });
-    }
-
+    await client.query("ROLLBACK");
     console.error("Gagal menambah kategori:", error);
     res.status(500).json({
       status: "error",
-      message: "Gagal menyimpan kategori.",
+      message: "Gagal menambah kategori: " + error.message,
     });
+  } finally {
+    client.release();
   }
 });
 
@@ -1034,7 +1052,7 @@ app.put(
       `UPDATE public.kategori
        SET nama_kategori = $1
        WHERE id_kategori = $2
-       RETURNING id_kategori, nama_kategori`,
+       RETURNING id_kategori, nama_kategori, jenis`,
       [nama, req.params.id]
     );
 
@@ -1075,62 +1093,45 @@ app.put(
 // HAPUS KATEGORI (hanya kategori buatan admin, tanpa data)
 // ======================================
 
-  app.delete(
-  "/api/kategori/:id",
-  verifyToken,
-  requireRole("admin"),
-  async (req, res) => {
+  app.delete("/api/kategori/:id", verifyToken, requireRole("admin"), async (req, res) => {
+  const client = await pool.connect();
+  const tolak = async (kode, message) => {
+    await client.query("ROLLBACK");
+    res.status(kode).json({ status: "error", message });
+  };
+
   try {
-    const found = await pool.query(
-      "SELECT nama_kategori FROM public.kategori WHERE id_kategori = $1",
+    await client.query("BEGIN");
+    const found = await client.query(
+      "SELECT nama_kategori, nama_tabel FROM public.kategori WHERE id_kategori = $1",
       [req.params.id]
     );
-
-    if (found.rows.length === 0) {
-      return res.status(404).json({
-        status: "error",
-        message: "Kategori tidak ditemukan.",
-      });
+    const row = found.rows[0];
+    if (!row) return await tolak(404, "Kategori tidak ditemukan.");
+    if (isBuiltInCategory(row.nama_kategori)) {
+      return await tolak(403, "Kategori bawaan tidak dapat dihapus.");
     }
 
-    const nama = found.rows[0].nama_kategori;
-
-    if (isBuiltInCategory(nama)) {
-      return res.status(403).json({
-        status: "error",
-        message: "Kategori bawaan tidak dapat dihapus.",
-      });
-    }
-
-    const used = await pool.query(
-      `SELECT COUNT(*)::int AS total
-       FROM public.peralatan_lain
-       WHERE kategori = $1`,
-      [nama]
-    );
-
+    const used = row.nama_tabel
+      ? await client.query(`SELECT COUNT(*)::int AS total FROM public."${row.nama_tabel}"`)
+      : await client.query(
+          "SELECT COUNT(*)::int AS total FROM public.peralatan_lain WHERE kategori = $1",
+          [row.nama_kategori]
+        );
     if (used.rows[0].total > 0) {
-      return res.status(409).json({
-        status: "error",
-        message: `Kategori masih memiliki ${used.rows[0].total} data peralatan. Hapus atau pindahkan datanya terlebih dahulu.`,
-      });
+      return await tolak(409, "Kategori masih memiliki data peralatan.");
     }
 
-    await pool.query(
-      "DELETE FROM public.kategori WHERE id_kategori = $1",
-      [req.params.id]
-    );
-
-    res.json({
-      status: "success",
-      message: "Kategori berhasil dihapus.",
-    });
+    if (row.nama_tabel) await client.query(`DROP TABLE public."${row.nama_tabel}"`);
+    await client.query("DELETE FROM public.kategori WHERE id_kategori = $1", [req.params.id]);
+    await client.query("COMMIT");
+    res.json({ status: "success", message: "Kategori berhasil dihapus." });
   } catch (error) {
+    await client.query("ROLLBACK");
     console.error("Gagal menghapus kategori:", error);
-    res.status(500).json({
-      status: "error",
-      message: "Gagal menghapus kategori.",
-    });
+    res.status(500).json({ status: "error", message: "Gagal menghapus kategori." });
+  } finally {
+    client.release();
   }
 });
 

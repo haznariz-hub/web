@@ -30,11 +30,11 @@ const defaultCategories = [
 const mastertripColumns = [
   { key: "no", label: "No" },
   { key: "gi", label: "GI" },
-  { key: "equipment", label: "Fungsi / UFR" },
+  { key: "equipment", label: "Fungsi" },
   { key: "brand", label: "Merek" },
   { key: "type", label: "Type" },
   { key: "serial", label: "No Seri" },
-  { key: "setting", label: "Setting" },
+  { key: "setting", label: "Skema" },
   { key: "targetTrafo", label: "Target Trafo" },
   { key: "terpasang", label: "Terpasang" },
   { key: "scanning", label: "Scanning" },
@@ -45,7 +45,6 @@ const mastertripColumns = [
   { key: "dnp3_18", label: "DNP3 (.18)" },
   { key: "heartbeat", label: "Heartbeat" },
   { key: "wd", label: "WD" },
-  { key: "keterangan", label: "Keterangan" },
   { key: "status", label: "Status" },
   { key: "keterangan_kondisi", label: "Keterangan Kondisi" },
 ];
@@ -53,11 +52,12 @@ const mastertripColumns = [
 const relayUfrColumns = [
   { key: "no", label: "No" },
   { key: "gi", label: "GI" },
-  { key: "ufr", label: "UFR" },
+  { key: "ufr", label: "OLS/UFR/ISLAND" },
   { key: "brand", label: "Merek" },
   { key: "type", label: "Type" },
   { key: "serial", label: "No Seri" },
   { key: "setting", label: "Setting" },
+  { key: "rasio_ct", label: "Rasio CT" },
   { key: "target", label: "Target" },
   { key: "terpasang", label: "Terpasang" },
   { key: "scanning", label: "Scanning" },
@@ -99,11 +99,13 @@ const relayOLSColumns = [
 const isRelay = (category) =>
   category?.toLowerCase().startsWith("relay");
 
-const isRelayOLS = (category) =>
-  category?.toLowerCase() === "relay ols";
+const isRelayOLS = () => false;
+
+let mastertripKategori = [];
 
 const isMastertrip = (category) =>
-  category?.toLowerCase().includes("mastertrip");
+  category?.toLowerCase().includes("mastertrip") ||
+  mastertripKategori.includes(category?.toLowerCase());
 
 
 
@@ -268,6 +270,7 @@ const emptyForm = {
   ufr: "",
   olsUfrIsland: "",
   setting: "",
+  rasio_ct: "",
   targetTrafo: "",
   target: "",
   bay: "",
@@ -480,6 +483,10 @@ function App() {
   const [categories, setCategories] = useState(defaultCategories);
   const [newCategory, setNewCategory] = useState("");
   const [categoryRows, setCategoryRows] = useState([]);
+  const [newJenis, setNewJenis] = useState("relay");
+  mastertripKategori = categoryRows
+    .filter((row) => row.jenis === "mastertrip")
+  .map((row) => row.nama_kategori.toLowerCase());
   const [categoryLoading, setCategoryLoading] = useState(false);
   const [toasts, setToasts] = useState([]);
 
@@ -1096,7 +1103,7 @@ function App() {
       const response = await fetch("http://localhost:5001/api/kategori", {
         method: "POST",
         headers: authHeaders(),
-        body: JSON.stringify({ nama_kategori: nama }),
+        body: JSON.stringify({ nama_kategori: nama, jenis: newJenis }),
       });
 
       const result = await response.json();
@@ -1476,6 +1483,7 @@ function App() {
       { key: "type", label: "Type" },
       { key: "serial", label: "No Seri" },
       { key: "setting", label: "Setting" },
+      { key: "rasio_ct", label: "Rasio CT" },
       { key: "target", label: "Target Trafo / Target" },
       { key: "bay", label: "BAY" },
       { key: "terpasang", label: "Terpasang" },
@@ -1514,6 +1522,19 @@ function App() {
       ? relayOLSColumns
       : relayUfrColumns;
 
+    let dbKeys =
+  !showAllCategories && sameCategory && items[0].raw
+    ? Object.keys(items[0].raw).filter(
+        (key) => !["status_id", "nama_status"].includes(key)
+      )
+    : null;
+
+  if (dbKeys?.includes("Rasio CT")) {
+    dbKeys = dbKeys.filter((k) => k !== "Rasio CT");
+    const posisi = dbKeys.findIndex((k) => k.toLowerCase() === "setting");
+    dbKeys.splice(posisi + 1, 0, "Rasio CT");
+  }
+
     const totalPages = Math.max(
       1,
       Math.ceil(items.length / rowsPerPage)
@@ -1532,7 +1553,13 @@ function App() {
         <div className="table-container">
           <table>
             <thead>
-              {showAllCategories ? (
+              {dbKeys ? (
+                <tr>
+                  {dbKeys.map((key) => <th key={key}>{key}</th>)}
+                  <th>Status</th>
+                  {showActions && <th>Aksi</th>}
+                </tr>
+              ) : showAllCategories ? (
                 <tr>
                   {allCategoryColumns.map((column) => (
                     <th key={column.key}>{column.label}</th>
@@ -1572,8 +1599,13 @@ function App() {
               {paginatedItems.length > 0 ? (
                 paginatedItems.map((item, index) => (
                   <tr key={item.id}>
-                    {showAllCategories ? (
-                      allCategoryColumns.map((column) => {
+                        {dbKeys ? (
+                          <>
+                            {dbKeys.map((key) => <td key={key}>{item.raw?.[key] ?? "-"}</td>)}
+                            <td><StatusBadge value={item.status} /></td>
+                          </>
+                        ) : showAllCategories ? (
+                          allCategoryColumns.map((column) => {
                         let value = item[column.key];
 
                         if (column.key === "no") {
@@ -2131,6 +2163,11 @@ function App() {
             onChange={(event) => setNewCategory(event.target.value)}
             placeholder="Nama kategori baru, contoh: Relay Bay"
           />
+
+          <select value={newJenis} onChange={(event) => setNewJenis(event.target.value)}>
+            <option value="relay">Relay</option>
+            <option value="mastertrip">Mastertrip</option>
+          </select>
 
           <button
             type="submit"
@@ -3051,7 +3088,7 @@ function App() {
                     </div>
 
                     <div className="form-group">
-                      <label>UFR</label>
+                      <label>Fungsi</label>
                       <input name="ufr" value={form.ufr} onChange={handleFormChange} placeholder="Masukkan UFR" />
                     </div>
 
@@ -3071,7 +3108,7 @@ function App() {
                     </div>
 
                     <div className="form-group">
-                      <label>Setting</label>
+                      <label>Skema</label>
                       <input name="setting" value={form.setting} onChange={handleFormChange} placeholder="Masukkan setting" />
                     </div>
 
@@ -3125,10 +3162,6 @@ function App() {
                       <input name="wd" value={form.wd} onChange={handleFormChange} placeholder="Masukkan WD" />
                     </div>
 
-                    <div className="form-group">
-                      <label>Keterangan</label>
-                      <textarea name="keterangan" value={form.keterangan} onChange={handleFormChange} placeholder="Masukkan keterangan" />
-                    </div>
                   </>
                 ) : (
                   <>
@@ -3148,7 +3181,7 @@ function App() {
                       <label>
                         {isRelayOLS(form.category)
                           ? "OLS/UFR/ISLAND"
-                          : "UFR"}{" "}
+                          : "OLS/UFR/ISLAND"}{" "}
                         *
                       </label>
                       <input
@@ -3191,6 +3224,11 @@ function App() {
                     <div className="form-group">
                       <label>Setting</label>
                       <input name="setting" value={form.setting} onChange={handleFormChange} />
+                    </div>
+
+                    <div className="form-group">
+                      <label>Rasio CT</label>
+                      <input name="rasio_ct" value={form.rasio_ct} onChange={handleFormChange} />
                     </div>
 
                     <div className="form-group">
