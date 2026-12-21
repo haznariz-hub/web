@@ -355,6 +355,7 @@ const parseChanges = (value) => {
 // ==========================================
 
 function App() {
+  
   // ==========================================
   // LOGIN ADMINISTRATOR
   // ==========================================
@@ -475,6 +476,17 @@ function App() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
   const [settingsTab, setSettingsTab] = useState("User");
+  // STATE MANAJEMEN USER
+const [users, setUsers] = useState([]);
+const [showUserForm, setShowUserForm] = useState(false);
+const [userForm, setUserForm] = useState({
+  display_name: "",
+  username: "",
+  password: "",
+  role: "petugas",
+});
+const [userLoading, setUserLoading] = useState(false);
+const [userMessage, setUserMessage] = useState("");
 
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -2612,13 +2624,14 @@ function App() {
   // ==========================================
 
     const renderSettings = () => {
-      const settingsMenus = [
-        "User",
-        "Tema",
-        "Database",
-        "Autentikasi",
-        "Sistem",
-      ];
+  const settingsMenus = [
+    "User",
+    "Tema",
+    "Database",
+    "Autentikasi",
+    "Sistem",
+    ...(userRole === "admin" ? ["Manajemen User"] : []),
+  ];
 
       const settingContent = {
         User: [
@@ -2682,26 +2695,158 @@ function App() {
             </div>
 
             <div className="settings-content">
-              <div className="settings-content-heading">
-                <h2>{settingsTab}</h2>
-                <p>
-                  {settingsTab === "User" && "Informasi akun administrator yang sedang digunakan."}
-                  {settingsTab === "Tema" && "Informasi tampilan visual aplikasi PROSIS."}
-                  {settingsTab === "Database" && "Informasi koneksi dan penyimpanan data aplikasi."}
-                  {settingsTab === "Autentikasi" && "Informasi keamanan dan sesi akun administrator."}
-                  {settingsTab === "Sistem" && "Informasi umum aplikasi dan data inventaris."}
-                </p>
-              </div>
+  <div className="settings-content-heading">
+    <h2>{settingsTab === "Manajemen User" ? "Manajemen User" : settingsTab}</h2>
 
-              <div className="settings-fields">
-                {settingContent[settingsTab].map((item) => (
-                  <div className="settings-field" key={item.label}>
-                    <label>{item.label}</label>
-                    <div className="settings-value">{item.value}</div>
-                  </div>
-                ))}
-              </div>
+    <p>
+      {settingsTab === "User" && "Informasi akun administrator yang sedang digunakan."}
+      {settingsTab === "Tema" && "Informasi tampilan visual aplikasi PROSIS."}
+      {settingsTab === "Database" && "Informasi koneksi dan penyimpanan data aplikasi."}
+      {settingsTab === "Autentikasi" && "Informasi keamanan dan sesi akun administrator."}
+      {settingsTab === "Sistem" && "Informasi umum aplikasi dan data inventaris."}
+      {settingsTab === "Manajemen User" && "Kelola akun pengguna aplikasi PROSIS."}
+    </p>
+  </div>
+
+  {settingsTab === "Manajemen User" && userRole === "admin" ? (
+    <div className="user-management">
+      <div className="user-management-header">
+        <h3>Daftar Pengguna</h3>
+
+        <button
+          className="btn-primary"
+          onClick={() => {
+            setShowUserForm(!showUserForm);
+            setUserMessage("");
+          }}
+        >
+          {showUserForm ? "Tutup Form" : "+ Tambah User"}
+        </button>
+      </div>
+
+      {showUserForm && (
+        <form
+          className="user-form"
+          onSubmit={handleAddUser}
+        >
+          <div className="user-form-grid">
+            <div>
+              <label>Nama Lengkap</label>
+              <input
+                type="text"
+                value={userForm.display_name}
+                onChange={(e) =>
+                  setUserForm({
+                    ...userForm,
+                    display_name: e.target.value,
+                  })
+                }
+                required
+              />
             </div>
+
+            <div>
+              <label>Username</label>
+              <input
+                type="text"
+                value={userForm.username}
+                onChange={(e) =>
+                  setUserForm({
+                    ...userForm,
+                    username: e.target.value,
+                  })
+                }
+                required
+              />
+            </div>
+
+            <div>
+              <label>Password</label>
+              <input
+                type="password"
+                value={userForm.password}
+                onChange={(e) =>
+                  setUserForm({
+                    ...userForm,
+                    password: e.target.value,
+                  })
+                }
+                minLength={8}
+                required
+              />
+            </div>
+
+            <div>
+              <label>Role</label>
+              <select
+                value={userForm.role}
+                onChange={(e) =>
+                  setUserForm({
+                    ...userForm,
+                    role: e.target.value,
+                  })
+                }
+              >
+                <option value="admin">Admin</option>
+                <option value="petugas">Petugas</option>
+                <option value="asmen">Asmen</option>
+              </select>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={userLoading}
+          >
+            {userLoading ? "Menyimpan..." : "Simpan User"}
+          </button>
+
+          {userMessage && <p>{userMessage}</p>}
+        </form>
+      )}
+
+      <div className="user-table-wrapper">
+        <table className="user-table">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Nama Lengkap</th>
+              <th>Username</th>
+              <th>Role</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {users.map((user, index) => (
+              <tr key={user.id}>
+                <td>{index + 1}</td>
+                <td>{user.display_name}</td>
+                <td>{user.username}</td>
+                <td>{user.role}</td>
+              </tr>
+            ))}
+
+            {users.length === 0 && (
+              <tr>
+                <td colSpan="4">Belum ada data pengguna.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  ) : settingsTab !== "Manajemen User" ? (
+    <div className="settings-fields">
+      {settingContent[settingsTab].map((item) => (
+        <div className="settings-field" key={item.label}>
+          <label>{item.label}</label>
+          <div className="settings-value">{item.value}</div>
+        </div>
+      ))}
+    </div>
+  ) : null}
+</div>
           </section>
         </>
       );

@@ -45,7 +45,122 @@ const verifyToken = (req, res, next) => {
     });
   }
 };
+// ======================================
+// MIDDLEWARE CEK HAK AKSES ADMIN
+// ======================================
 
+const verifyAdmin = (req, res, next) => {
+  if (req.user.role !== "admin") {
+    return res.status(403).json({
+      status: "error",
+      message: "Akses hanya untuk Administrator.",
+    });
+  }
+
+  next();
+};
+// ======================================
+// MANAJEMEN USER - ADMIN
+// ======================================
+
+// Mengambil daftar seluruh user
+app.get("/api/users", verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT id, username, display_name, role, created_at
+      FROM public.admin_users
+      ORDER BY id ASC
+    `);
+
+    res.json({
+      status: "success",
+      data: result.rows,
+    });
+  } catch (error) {
+    console.error("Gagal mengambil data user:", error);
+
+    res.status(500).json({
+      status: "error",
+      message: "Gagal mengambil daftar pengguna.",
+    });
+  }
+});
+
+
+// Menambahkan user baru
+app.post("/api/users", verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const { username, password, display_name, role } = req.body;
+
+    // Validasi input
+    if (!username || !password || !display_name || !role) {
+      return res.status(400).json({
+        status: "error",
+        message: "Semua data wajib diisi.",
+      });
+    }
+
+    const allowedRoles = ["admin", "petugas", "asmen"];
+
+    if (!allowedRoles.includes(role)) {
+      return res.status(400).json({
+        status: "error",
+        message: "Role pengguna tidak valid.",
+      });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        status: "error",
+        message: "Password minimal 8 karakter.",
+      });
+    }
+
+    // Cek username duplikat
+    const existingUser = await pool.query(
+      "SELECT id FROM public.admin_users WHERE username = $1",
+      [username.trim()]
+    );
+
+    if (existingUser.rows.length > 0) {
+      return res.status(409).json({
+        status: "error",
+        message: "Username sudah digunakan.",
+      });
+    }
+
+    // Enkripsi password
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    // Simpan user ke database
+    const result = await pool.query(
+      `INSERT INTO public.admin_users
+       (username, password_hash, display_name, role)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, username, display_name, role, created_at`,
+      [
+        username.trim(),
+        passwordHash,
+        display_name.trim(),
+        role,
+      ]
+    );
+
+    res.status(201).json({
+      status: "success",
+      message: "Pengguna berhasil ditambahkan.",
+      data: result.rows[0],
+    });
+
+  } catch (error) {
+    console.error("Gagal menambahkan user:", error);
+
+    res.status(500).json({
+      status: "error",
+      message: "Gagal menambahkan pengguna.",
+    });
+  }
+});
 // ======================================
 // CEK ROLE & CATAT RIWAYAT
 // ======================================
@@ -1157,4 +1272,79 @@ setInterval(bersihkanRiwayatLama, 24 * 60 * 60 * 1000);
 
 app.listen(5001, () => {
   console.log("Backend berjalan di http://localhost:5001");
+});
+
+// ======================================
+// DASHBOARD - RINGKASAN STATUS PERALATAN
+// ======================================
+
+app.get("/api/dashboard/status-summary", async (req, res) => {
+  try {
+    // Mengambil seluruh konfigurasi tabel inventaris
+    const dynamicConfigs = await getDynamicConfigs();
+
+    // Menghindari tabel yang terhitung dua kali
+    const configs = [
+      ...new Map(
+        [...TABLE_CONFIG, ...dynamicConfigs].map((item) => [
+          item.table,
+          item,
+        ])
+      ).values(),
+    ];
+
+    let total = 0;
+    let totalIS = 0;
+    let totalPP = 0;
+    let totalOOS = 0;
+
+    // Menghitung jumlah peralatan berdasarkan status
+    for (const config of configs) {
+      const result = await pool.query(`
+        SELECT
+          COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE status_id = 1)::int AS is_count,
+          COUNT(*) FILTER (WHERE status_id = 2)::int AS pp_count,
+          COUNT(*) FILTER (WHERE status_id = 3)::int AS oos_count
+        FROM public."${config.table}"
+      `);
+
+      total += result.rows[0].total;
+      totalIS += result.rows[0].is_count;
+      totalPP += result.rows[0].pp_count;
+      totalOOS += result.rows[0].oos_count;
+    }
+
+    // Menghitung persentase berdasarkan total seluruh peralatan
+    const percentage = (jumlah) =>
+      total > 0
+        ? Number(((jumlah / total) * 100).toFixed(2))
+        : 0;
+
+    res.json({
+      status: "success",
+      data: {
+        total,
+        IS: {
+          jumlah: totalIS,
+          persentase: percentage(totalIS),
+        },
+        PP: {
+          jumlah: totalPP,
+          persentase: percentage(totalPP),
+        },
+        OOS: {
+          jumlah: totalOOS,
+          persentase: percentage(totalOOS),
+        },
+      },
+    });
+  } catch (error) {
+    console.error("Gagal menghitung ringkasan status:", error);
+
+    res.status(500).json({
+      status: "error",
+      message: "Gagal menghitung persentase status peralatan.",
+    });
+  }
 });
